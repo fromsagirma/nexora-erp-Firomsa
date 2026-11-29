@@ -7,6 +7,9 @@ import rateLimit from "express-rate-limit";
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import categoryRoutes from "./routes/category.routes.js";
+import productRoutes from "./routes/product.routes.js";
+import warehouseRoutes from "./routes/warehouse.routes.js";
 
 const app = express();
 
@@ -32,6 +35,15 @@ app.use("/api/auth", authRoutes);
 // User management endpoints.
 
 app.use("/api/users", userRoutes);
+
+// Categories API.
+app.use("/api/categories", categoryRoutes);
+
+// Products API.
+app.use("/api/products", productRoutes);
+
+// Warehouses API.
+app.use("/api/warehouses", warehouseRoutes);
 
 // Handle unknown routes.
 app.use((req, res) => {
