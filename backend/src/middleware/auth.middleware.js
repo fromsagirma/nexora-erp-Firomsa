@@ -2,6 +2,25 @@
 import { verifyAccessToken } from "../utils/jwt.js";
 import { prisma } from "../config/database.js";
 
+// Allow test override of Prisma client
+let testPrismaClient = null;
+
+/**
+ * Set test Prisma client (for integration tests).
+ * @param {PrismaClient} client - Prisma client instance
+ */
+export function setTestPrismaClient(client) {
+  testPrismaClient = client;
+}
+
+/**
+ * Get the Prisma client to use (test or production).
+ * @returns {PrismaClient} Prisma client
+ */
+function getAuthPrisma() {
+  return testPrismaClient || prisma;
+}
+
 /**
  * Protects routes by requiring a valid access token.
  */
@@ -53,7 +72,8 @@ export async function authenticate(req, res, next) {
 
   // 5. Retrieve the employee and current role from PostgreSQL.
   try {
-    const user = await prisma.user.findUnique({
+    const client = getAuthPrisma();
+    const user = await client.user.findUnique({
       where: {
         id: decoded.sub,
       },
@@ -61,6 +81,7 @@ export async function authenticate(req, res, next) {
         role: true,
       },
     });
+    console.log("DEBUG auth: found user:", user ? { id: user.id, role: user.role?.name } : null);
 
     // Reject deleted or disabled accounts.
     if (!user || !user.isActive) {

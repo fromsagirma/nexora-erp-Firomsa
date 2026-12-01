@@ -10,6 +10,7 @@ import userRoutes from "./routes/user.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import warehouseRoutes from "./routes/warehouse.routes.js";
+import inventoryRoutes from "./routes/inventory.routes.js";
 
 const app = express();
 
@@ -44,6 +45,9 @@ app.use("/api/products", productRoutes);
 
 // Warehouses API.
 app.use("/api/warehouses", warehouseRoutes);
+
+// Inventory API.
+app.use("/api/inventory", inventoryRoutes);
 
 // Handle unknown routes.
 app.use((req, res) => {

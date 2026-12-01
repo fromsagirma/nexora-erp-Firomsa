@@ -56,6 +56,8 @@ ALTER SCHEMA public OWNER TO nexora_migrator;
 GRANT USAGE, CREATE ON SCHEMA public TO nexora_migrator;
 GRANT USAGE ON SCHEMA public TO nexora_app;
 
+-- New tables created by the migrator grant read and insert access
+-- to the application. UPDATE will be granted selectively later.
 ALTER DEFAULT PRIVILEGES
 FOR ROLE nexora_migrator
 IN SCHEMA public
@@ -65,3 +67,8 @@ ALTER DEFAULT PRIVILEGES
 FOR ROLE nexora_migrator
 IN SCHEMA public
 GRANT USAGE, SELECT ON SEQUENCES TO nexora_app;
+
+-- Application permissions required by inventory operations.
+-- SELECT FOR UPDATE requires SELECT and UPDATE privileges.
+GRANT UPDATE ON TABLE public.idempotency_keys TO nexora_app;
+GRANT UPDATE ON TABLE public.stock_balances TO nexora_app;
