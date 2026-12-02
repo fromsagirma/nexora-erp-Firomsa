@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -29,6 +28,39 @@ enum IdempotencyStatus {
   FAILED
 }
 
+// New enums for purchasing and sales
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  FULLY_RECEIVED
+  CANCELLED
+}
+
+enum ReceiptStatus {
+  COMPLETED
+  CANCELLED
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  FULFILLED
+  CANCELLED
+}
+
 // ============================================================
 // USERS AND ROLES
 // ============================================================
@@ -57,9 +89,14 @@ model User {
   role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
   // User-related historical records
-  stockMovements  StockMovement[]
-  auditLogs       AuditLog[]
-  idempotencyKeys IdempotencyKey[]
+  stockMovements      StockMovement[]
+  auditLogs           AuditLog[]
+  idempotencyKeys     IdempotencyKey[]
+  createdPurchaseOrders PurchaseOrder[]  @relation("PurchaseOrderCreatedBy")
+  receivedPurchaseReceipts PurchaseReceipt[] @relation("PurchaseReceiptReceivedBy")
+  createdSalesOrders  SalesOrder[] @relation("SalesOrderCreatedBy")
+  requestedStockAdjustments StockAdjustment[] @relation("AdjustmentRequested")
+  approvedStockAdjustments StockAdjustment[] @relation("AdjustmentApproved")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -80,6 +117,8 @@ model Supplier {
   address  String? @db.VarChar(500)
   isActive Boolean @default(true)
 
+  purchaseOrders PurchaseOrder[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -94,6 +133,8 @@ model Customer {
   phone    String? @db.VarChar(30)
   address  String? @db.VarChar(500)
   isActive Boolean @default(true)
+
+  salesOrders SalesOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -120,19 +161,25 @@ model Category {
 }
 
 model Product {
-  id          String  @id @default(uuid()) @db.Uuid
-  sku         String  @unique @db.VarChar(80)
-  name        String  @db.VarChar(150)
-  description String?
-  unit        String  @default("piece") @db.VarChar(30)
-  unitPrice   Decimal @default(0) @db.Decimal(18, 2)
-  isActive    Boolean @default(true)
+  id           String  @id @default(uuid()) @db.Uuid
+  sku          String  @unique @db.VarChar(80)
+  name         String  @db.VarChar(150)
+  description  String?
+  unit         String  @default("piece") @db.VarChar(30)
+  unitPrice    Decimal @default(0) @db.Decimal(18, 2)
+  costPrice    Decimal @default(0) @db.Decimal(18, 2)
+  reorderLevel Int     @default(0)
+  isActive     Boolean @default(true)
 
   categoryId String   @db.Uuid
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
-  stockBalances  StockBalance[]
-  stockMovements StockMovement[]
+  stockBalances       StockBalance[]
+  stockMovements      StockMovement[]
+  purchaseOrderItems  PurchaseOrderItem[]
+  salesOrderItems     SalesOrderItem[]
+  stockAdjustments    StockAdjustment[]
+  stockReservations   StockReservation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -154,6 +201,10 @@ model Warehouse {
 
   stockBalances  StockBalance[]
   stockMovements StockMovement[]
+  purchaseReceipts PurchaseReceipt[] @relation("PurchaseReceiptWarehouse")
+  salesOrderItems SalesOrderItem[]
+  stockAdjustments StockAdjustment[]
+  stockReservations StockReservation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -199,11 +250,18 @@ model StockMovement {
   type     StockMovementType
   quantity Decimal           @db.Decimal(18, 3)
 
-  // Reference to the business operation that created this movement.
-  // Example: sourceType = "GOODS_RECEIPT"
-  //          sourceId   = the goods receipt ID.
+  // Legacy source type/id (kept for backward compatibility)
   sourceType String? @db.VarChar(50)
   sourceId   String? @db.Uuid
+
+  // Explicit foreign keys for traceability to business sources
+  purchaseReceiptItemId String? @db.Uuid
+  salesOrderItemId      String? @db.Uuid
+  stockAdjustmentId     String? @db.Uuid
+
+  purchaseReceiptItem PurchaseReceiptItem? @relation(fields: [purchaseReceiptItemId], references: [id], onDelete: SetNull)
+  salesOrderItem      SalesOrderItem?      @relation(fields: [salesOrderItemId], references: [id], onDelete: SetNull)
+  stockAdjustment     StockAdjustment?     @relation(fields: [stockAdjustmentId], references: [id], onDelete: SetNull)
 
   notes String?
 
@@ -212,7 +270,193 @@ model StockMovement {
   @@index([productId, warehouseId, createdAt])
   @@index([sourceType, sourceId])
   @@index([actorId])
+  @@index([purchaseReceiptItemId])
+  @@index([salesOrderItemId])
+  @@index([stockAdjustmentId])
   @@map("stock_movements")
+}
+
+// ============================================================
+// STOCK ADJUSTMENTS (Formal approval workflow)
+// ============================================================
+
+model StockAdjustment {
+  id              String   @id @default(uuid()) @db.Uuid
+  productId       String   @db.Uuid
+  warehouseId     String   @db.Uuid
+  requestedById   String   @db.Uuid
+  approvedById    String?  @db.Uuid
+  quantityDelta   Decimal  @db.Decimal(18, 3)  // Can be positive or negative
+  reason          String   @db.VarChar(500)
+  status          AdjustmentStatus @default(PENDING)  // PENDING, APPROVED, REJECTED
+
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouse       Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  requestedBy     User     @relation("AdjustmentRequested", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy      User?    @relation("AdjustmentApproved", fields: [approvedById], references: [id], onDelete: SetNull)
+  stockMovements  StockMovement[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([productId, warehouseId])
+  @@index([status])
+  @@map("stock_adjustments")
+}
+
+// ============================================================
+// STOCK RESERVATIONS (for Sales Order confirmations)
+// ============================================================
+
+model StockReservation {
+  id                 String           @id @default(uuid()) @db.Uuid
+  salesOrderItemId   String           @unique @db.Uuid    // One reservation per line
+  productId          String           @db.Uuid
+  warehouseId        String           @db.Uuid
+  quantity           Decimal          @db.Decimal(18, 3)
+  status             ReservationStatus @default(ACTIVE)   // ACTIVE, CONSUMED, RELEASED
+
+  salesOrderItem     SalesOrderItem   @relation(fields: [salesOrderItemId], references: [id], onDelete: Restrict)
+  product            Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouse          Warehouse        @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([productId, warehouseId, status])
+  @@map("stock_reservations")
+}
+
+// ============================================================
+// PURCHASING
+// ============================================================
+
+model PurchaseOrder {
+  id           String            @id @default(uuid()) @db.Uuid
+  supplierId   String            @db.Uuid
+  createdById  String            @db.Uuid
+  status       PurchaseOrderStatus @default(DRAFT)  // DRAFT, ORDERED, PARTIALLY_RECEIVED, FULLY_RECEIVED, CANCELLED
+  orderDate    DateTime          @default(now())
+  total        Decimal           @default(0) @db.Decimal(18, 2)
+
+  supplier     Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy    User              @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
+
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([supplierId])
+  @@index([status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String   @db.Uuid
+  productId        String   @db.Uuid
+  quantityOrdered  Decimal  @db.Decimal(18, 3)
+  unitCost         Decimal  @db.Decimal(18, 2)
+
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product          Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  receiptItems     PurchaseReceiptItem[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([purchaseOrderId, productId])
+  @@index([productId])
+  @@map("purchase_order_items")
+}
+
+model PurchaseReceipt {
+  id                String   @id @default(uuid()) @db.Uuid
+  purchaseOrderId   String   @db.Uuid
+  warehouseId       String   @db.Uuid
+  receivedById      String   @db.Uuid
+  receiptDate       DateTime @default(now())
+  status            ReceiptStatus @default(COMPLETED)  // COMPLETED, CANCELLED
+  notes             String?
+
+  purchaseOrder     PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  warehouse         Warehouse     @relation("PurchaseReceiptWarehouse", fields: [warehouseId], references: [id], onDelete: Restrict)
+  receivedBy        User          @relation("PurchaseReceiptReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  items             PurchaseReceiptItem[]
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([purchaseOrderId])
+  @@index([warehouseId])
+  @@index([receiptDate])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  purchaseReceiptId    String   @db.Uuid
+  purchaseOrderItemId  String   @db.Uuid
+  quantityReceived     Decimal  @db.Decimal(18, 3)
+
+  purchaseReceipt      PurchaseReceipt    @relation(fields: [purchaseReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem    PurchaseOrderItem  @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  stockMovements       StockMovement[]
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([purchaseReceiptId])
+  @@index([purchaseOrderItemId])
+  @@map("purchase_receipt_items")
+}
+
+// ============================================================
+// SALES
+// ============================================================
+
+model SalesOrder {
+  id           String           @id @default(uuid()) @db.Uuid
+  customerId   String           @db.Uuid
+  createdById  String           @db.Uuid
+  status       SalesOrderStatus @default(DRAFT)  // DRAFT, CONFIRMED, FULFILLED, CANCELLED
+  orderDate    DateTime         @default(now())
+  total        Decimal          @default(0) @db.Decimal(18, 2)
+
+  customer     Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("SalesOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  items        SalesOrderItem[]
+
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@map("sales_orders")
+}
+
+model SalesOrderItem {
+  id              String   @id @default(uuid()) @db.Uuid
+  salesOrderId    String   @db.Uuid
+  productId       String   @db.Uuid
+  warehouseId     String   @db.Uuid   // One warehouse per line (MVP scope)
+  quantity        Decimal  @db.Decimal(18, 3)
+  unitPrice       Decimal  @db.Decimal(18, 2)
+
+  salesOrder      SalesOrder    @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouse       Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  reservation     StockReservation?
+  stockMovements  StockMovement[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([salesOrderId, productId, warehouseId])
+  @@index([productId])
+  @@index([warehouseId])
+  @@map("sales_order_items")
 }
 
 // ============================================================
