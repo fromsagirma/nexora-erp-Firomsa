@@ -11,11 +11,36 @@ import categoryRoutes from "./routes/category.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import warehouseRoutes from "./routes/warehouse.routes.js";
 import inventoryRoutes from "./routes/inventory.routes.js";
+import supplierRoutes from "./routes/supplier.routes.js";
+import customerRoutes from "./routes/customer.routes.js";
+import purchasingRoutes from "./routes/purchasing.routes.js";
+import salesRoutes from "./routes/sales.routes.js";
+import auditRoutes from "./routes/audit.routes.js";
+import reportRoutes from "./routes/report.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
+import { openApiSpec } from "./docs/openapi.js";
 
 const app = express();
 
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(helmet());
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const err = new Error("Not allowed by CORS.");
+      err.status = 403;
+      return callback(err);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: "1mb" }));
 
 const apiLimiter = rateLimit({
@@ -48,6 +73,22 @@ app.use("/api/warehouses", warehouseRoutes);
 
 // Inventory API.
 app.use("/api/inventory", inventoryRoutes);
+
+// Suppliers & Customers APIs.
+app.use("/api/suppliers", supplierRoutes);
+app.use("/api/customers", customerRoutes);
+
+// Purchasing & Goods Receiving APIs.
+app.use("/api/purchasing", purchasingRoutes);
+
+// Sales Orders & Fulfillment APIs.
+app.use("/api/sales", salesRoutes);
+
+// Audit Logs, Dashboard & CSV Reports APIs.
+app.use("/api/audit-logs", auditRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.get("/api/docs.json", (req, res) => res.status(200).json(openApiSpec));
 
 // Handle unknown routes.
 app.use((req, res) => {

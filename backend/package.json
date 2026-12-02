@@ -4,9 +4,9 @@
   "description": "This directory will contain the Node.js and Express REST API for Nexora ERP.",
   "main": "index.js",
   "scripts": {
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
-    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage --runInBand",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "postinstall": "prisma skills sync || exit 0",

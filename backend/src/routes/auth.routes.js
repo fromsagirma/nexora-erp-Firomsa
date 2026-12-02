@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   login,
   getCurrentUser,
+  logout,
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 
@@ -13,5 +14,8 @@ router.post("/login", login);
 
 // Protected route: requires a valid access token.
 router.get("/me", authenticate, getCurrentUser);
+
+// Protected logout route: records audit event for session termination.
+router.post("/logout", authenticate, logout);
 
 export default router;

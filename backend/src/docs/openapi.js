@@ -1,0 +1,51 @@
+export const openApiSpec = {
+  openapi: "3.0.3",
+  info: {
+    title: "Nexora ERP REST API",
+    version: "1.0.0",
+    description:
+      "Inventory, Sales, Purchasing, and Administration API for Nexora ERP MVP.",
+  },
+  servers: [{ url: "/api", description: "API Base Path" }],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+      },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    "/health": { get: { summary: "Health check", security: [], responses: { 200: { description: "Healthy" } } } },
+    "/auth/login": { post: { summary: "Authenticate employee", security: [], responses: { 200: { description: "JWT & user" } } } },
+    "/auth/me": { get: { summary: "Get authenticated user", responses: { 200: { description: "User profile" } } } },
+    "/auth/logout": { post: { summary: "Record logout audit event", responses: { 200: { description: "Logged out" } } } },
+    "/users": {
+      get: { summary: "List employees (Admin)", responses: { 200: { description: "Paginated users" } } },
+      post: { summary: "Create employee (Admin)", responses: { 201: { description: "Created" } } },
+    },
+    "/users/{id}": { put: { summary: "Update employee (Admin)", responses: { 200: { description: "Updated" } } } },
+    "/users/{id}/status": { patch: { summary: "Update employee active status (Admin)", responses: { 200: { description: "Updated" } } } },
+    "/dashboard/summary": { get: { summary: "Dashboard KPIs and sales series", responses: { 200: { description: "Summary metrics" } } } },
+    "/categories": { get: { summary: "List categories" }, post: { summary: "Create category" } },
+    "/products": { get: { summary: "List products" }, post: { summary: "Create product" } },
+    "/warehouses": { get: { summary: "List warehouses" }, post: { summary: "Create warehouse" } },
+    "/inventory/balances": { get: { summary: "List stock balances" } },
+    "/inventory/movements": { get: { summary: "List stock movements" } },
+    "/inventory/adjustments": { post: { summary: "Create stock adjustment" } },
+    "/inventory/transfers": { post: { summary: "Create warehouse transfer" } },
+    "/suppliers": { get: { summary: "List suppliers" }, post: { summary: "Create supplier" } },
+    "/customers": { get: { summary: "List customers" }, post: { summary: "Create customer" } },
+    "/purchasing/orders": { get: { summary: "List purchase orders" }, post: { summary: "Create purchase order" } },
+    "/purchasing/receipts": { get: { summary: "List purchase receipts" }, post: { summary: "Create goods receipt" } },
+    "/sales/orders": { get: { summary: "List sales orders" }, post: { summary: "Create draft sales order" } },
+    "/sales/orders/{id}/confirm": { post: { summary: "Confirm order and reserve stock" } },
+    "/sales/orders/{id}/cancel": { post: { summary: "Cancel order and release reservations" } },
+    "/sales/orders/{id}/fulfill": { post: { summary: "Fulfill order atomically" } },
+    "/audit-logs": { get: { summary: "List audit logs (Admin/Manager)" } },
+    "/reports/sales/csv": { get: { summary: "Export sales CSV" } },
+    "/reports/stock/csv": { get: { summary: "Export stock CSV" } },
+  },
+};

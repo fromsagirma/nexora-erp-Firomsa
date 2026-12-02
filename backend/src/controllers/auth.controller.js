@@ -1,6 +1,7 @@
 
 import { z } from "zod";
 import { loginUser } from "../services/auth.service.js";
+import { recordAuditLog } from "../services/audit.service.js";
 
 // Validate login request data.
 const loginSchema = z.object({
@@ -51,4 +52,26 @@ export function getCurrentUser(req, res) {
       user: req.user,
     },
   });
+}
+
+/**
+ * POST /api/auth/logout
+ */
+export async function logout(req, res, next) {
+  try {
+    await recordAuditLog(null, {
+      actorId: req.user?.id ?? null,
+      action: "AUTH_LOGOUT",
+      entityType: "User",
+      entityId: req.user?.id ?? null,
+      ipAddress: req.ip || null,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logged out successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
 }

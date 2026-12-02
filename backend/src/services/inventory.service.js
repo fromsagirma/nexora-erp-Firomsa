@@ -17,11 +17,10 @@ export function setPrismaClient(client) {
  * Get the Prisma client instance.
  * @returns {PrismaClient} Prisma client
  */
-function getPrisma() {
+export function getPrisma() {
   if (!prisma) {
     throw new Error("Prisma client not initialized. Call setPrismaClient() first.");
   }
-  console.log("DEBUG: getPrisma returning client");
   return prisma;
 }
 
@@ -40,6 +39,7 @@ function formatDecimal3(value) {
 const LEASE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 const LEASE_DURATION_MINUTES = 5;
 const MAX_TRANSACTION_RETRIES = 3;
+const MAX_CLAIM_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 50;
 
 /**
@@ -735,7 +735,7 @@ export async function claimIdempotencyKey({
   operation,
   idempotencyKey,
   requestHash,
-}) {
+}, attempt = 0) {
   const client = getPrisma();
 
   const ownerToken = randomUUID();
@@ -898,14 +898,26 @@ export async function claimIdempotencyKey({
     };
   } catch (error) {
     if (error.code === "P2002") {
+      if (attempt >= MAX_CLAIM_RETRIES) {
+        const conflictError = new Error(
+          "Unable to claim idempotency key due to concurrent conflict. Please retry."
+        );
+        conflictError.status = 409;
+        conflictError.code = "IDEMPOTENCY_CONFLICT";
+        throw conflictError;
+      }
+
       // Another request created the same key concurrently.
-      // Re-read and process the existing record.
-      return claimIdempotencyKey({
-        actorId,
-        operation,
-        idempotencyKey,
-        requestHash,
-      });
+      // Re-read and process the existing record with a bounded retry depth.
+      return claimIdempotencyKey(
+        {
+          actorId,
+          operation,
+          idempotencyKey,
+          requestHash,
+        },
+        attempt + 1
+      );
     }
 
     throw error;
@@ -950,8 +962,9 @@ export async function completeIdempotencyKey(tx, {
     throw err;
   }
 
-  // Verify lease hasn't expired (extra safety)
-  if (keyRecord.leaseExpiresAt && keyRecord.leaseExpiresAt < new Date()) {
+  // Verify lease hasn't expired using database clock_timestamp()
+  const dbNow = await getDbTime(tx);
+  if (keyRecord.leaseExpiresAt && keyRecord.leaseExpiresAt < dbNow) {
     const err = new Error("Idempotency key lease expired during transaction.");
     err.status = 409;
     err.code = "IDEMPOTENCY_LEASE_EXPIRED";
@@ -969,6 +982,46 @@ export async function completeIdempotencyKey(tx, {
       leaseExpiresAt: null,
     },
   });
+}
+
+async function assertActiveProduct(tx, productId, actionLabel) {
+  const product = await tx.product.findUnique({
+    where: { id: productId },
+    select: { id: true, isActive: true },
+  });
+
+  if (!product) {
+    const err = new Error("Product not found.");
+    err.status = 404;
+    throw err;
+  }
+
+  if (!product.isActive) {
+    const err = new Error(`Product is inactive and cannot be ${actionLabel}.`);
+    err.status = 400;
+    err.code = "INACTIVE_PRODUCT";
+    throw err;
+  }
+}
+
+async function assertActiveWarehouse(tx, warehouseId, label, actionLabel) {
+  const warehouse = await tx.warehouse.findUnique({
+    where: { id: warehouseId },
+    select: { id: true, isActive: true },
+  });
+
+  if (!warehouse) {
+    const err = new Error(`${label} not found.`);
+    err.status = 404;
+    throw err;
+  }
+
+  if (!warehouse.isActive) {
+    const err = new Error(`${label} is inactive and cannot be ${actionLabel}.`);
+    err.status = 400;
+    err.code = "INACTIVE_WAREHOUSE";
+    throw err;
+  }
 }
 
 /**
@@ -1043,6 +1096,10 @@ export async function createAdjustment({
         err.code = "IDEMPOTENCY_LEASE_EXPIRED";
         throw err;
       }
+
+      // Validate product and warehouse exist and are active within transaction
+      await assertActiveProduct(tx, productId, "adjusted");
+      await assertActiveWarehouse(tx, warehouseId, "Warehouse", "adjusted");
 
       // 2. Lock or create balance
       const balance = await lockBalance(tx, productId, warehouseId);
@@ -1210,6 +1267,11 @@ export async function createTransfer({
         err.code = "IDEMPOTENCY_LEASE_EXPIRED";
         throw err;
       }
+
+      // Validate product and both warehouses exist and are active within transaction
+      await assertActiveProduct(tx, productId, "transferred");
+      await assertActiveWarehouse(tx, fromWarehouseId, "Source warehouse", "transferred");
+      await assertActiveWarehouse(tx, toWarehouseId, "Destination warehouse", "transferred");
 
       // 2. Deterministic lock ordering to prevent deadlocks
       const keyA = `${productId}-${fromWarehouseId}`;
