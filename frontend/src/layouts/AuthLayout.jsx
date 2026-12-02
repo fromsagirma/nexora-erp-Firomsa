@@ -1,5 +1,4 @@
 import { Outlet } from "react-router";
-import { Boxes } from "lucide-react";
 import { ThemeControl } from "@/layouts/components/Topbar";
 
 function AuthLayout() {
@@ -7,9 +6,11 @@ function AuthLayout() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Boxes className="h-4 w-4" aria-hidden="true" />
-          </div>
+          <img
+            src="/Nexora_Lg.jpg"
+            alt="Nexora ERP logo"
+            className="h-9 w-9 shrink-0 rounded-full border border-border/60 object-cover"
+          />
           <span className="text-sm font-semibold tracking-tight text-foreground">
             Nexora ERP
           </span>

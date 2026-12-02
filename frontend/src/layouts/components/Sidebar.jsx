@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { Boxes, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -21,9 +21,11 @@ function SidebarBrand({ collapsed = false }) {
         collapsed ? "justify-center" : "gap-2.5 px-4"
       )}
     >
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-        <Boxes className="h-4 w-4" aria-hidden="true" />
-      </div>
+      <img
+        src="/Nexora_Lg.jpg"
+        alt="Nexora ERP logo"
+        className="h-8 w-8 shrink-0 rounded-full border border-border/60 object-cover"
+      />
       {!collapsed ? (
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight text-foreground">
