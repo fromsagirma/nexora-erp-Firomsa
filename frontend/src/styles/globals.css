@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --surface-soft: 210 25% 95%;
+
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 214 32% 91%;
+    --secondary-foreground: 222 47% 11%;
+
+    --accent: 214 95% 93%;
+    --accent-foreground: 221 83% 42%;
+
+    --muted: 210 25% 94%;
+    --muted-foreground: 215 16% 42%;
+
+    --border: 214 25% 84%;
+    --input: 214 20% 78%;
+    --ring: 221 83% 53%;
+
+    --success: 142 76% 30%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 222 47% 11%;
+
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --pending: 258 70% 54%;
+    --pending-foreground: 0 0% 100%;
+
+    --info: 201 90% 38%;
+    --info-foreground: 0 0% 100%;
+
+    --neutral: 215 16% 42%;
+    --neutral-foreground: 0 0% 100%;
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+
+    --card: 222 40% 10%;
+    --card-foreground: 210 40% 96%;
+
+    --popover: 222 40% 11%;
+    --popover-foreground: 210 40% 96%;
+
+    --surface-soft: 222 35% 13%;
+
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 11%;
+
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+
+    --accent: 217 50% 20%;
+    --accent-foreground: 213 94% 82%;
+
+    --muted: 217 33% 16%;
+    --muted-foreground: 215 20% 65%;
+
+    --border: 217 30% 22%;
+    --input: 217 30% 26%;
+    --ring: 217 91% 60%;
+
+    --success: 142 70% 45%;
+    --success-foreground: 144 80% 8%;
+
+    --warning: 38 92% 55%;
+    --warning-foreground: 38 90% 8%;
+
+    --destructive: 0 84% 64%;
+    --destructive-foreground: 222 47% 11%;
+
+    --pending: 258 80% 68%;
+    --pending-foreground: 258 60% 10%;
+
+    --info: 199 89% 56%;
+    --info-foreground: 204 80% 8%;
+
+    --neutral: 215 20% 65%;
+    --neutral-foreground: 222 47% 11%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
