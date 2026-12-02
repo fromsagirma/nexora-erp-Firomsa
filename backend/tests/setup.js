@@ -59,6 +59,18 @@ async function applyGrants() {
     `GRANT SELECT, REFERENCES ON TABLE roles TO nexora_app;`,
     `GRANT SELECT, REFERENCES, INSERT, UPDATE ON TABLE users TO nexora_app;`,
     `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO nexora_app;`,
+    // Phase 1B tables for purchasing, sales, reservations, and formal adjustments
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE stock_adjustments TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE stock_reservations TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE purchase_orders TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE purchase_order_items TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE purchase_receipts TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE purchase_receipt_items TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE sales_orders TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE sales_order_items TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE ON TABLE suppliers TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE ON TABLE customers TO nexora_app;`,
+    `GRANT SELECT, INSERT ON TABLE audit_logs TO nexora_app;`,
   ];
 
   for (const grant of grants) {
@@ -111,7 +123,17 @@ beforeAll(async () => {
   // Clean up any leftover test data from previous runs
   await cleanupPrisma.idempotencyKey.deleteMany({ where: {} });
   await cleanupPrisma.stockMovement.deleteMany({ where: {} });
+  await cleanupPrisma.stockReservation.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseOrderItem.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseOrder.deleteMany({ where: {} });
+  await cleanupPrisma.salesOrderItem.deleteMany({ where: {} });
+  await cleanupPrisma.salesOrder.deleteMany({ where: {} });
+  await cleanupPrisma.auditLog.deleteMany({ where: {} });
   await cleanupPrisma.stockBalance.deleteMany({ where: {} });
+  await cleanupPrisma.supplier.deleteMany({ where: { name: { startsWith: "Test Supplier" } } });
+  await cleanupPrisma.customer.deleteMany({ where: { name: { startsWith: "Test Customer" } } });
   await cleanupPrisma.warehouse.deleteMany({ where: { name: { startsWith: "Race" } } });
   await cleanupPrisma.warehouse.deleteMany({ where: { name: { startsWith: "New" } } });
   await cleanupPrisma.warehouse.deleteMany({ where: { name: { in: ["Warehouse A", "Warehouse B", "Int Warehouse A", "Int Warehouse B"] } } });
@@ -131,6 +153,14 @@ afterEach(async () => {
   // Delete in reverse order of dependencies
   await cleanupPrisma.idempotencyKey.deleteMany({ where: {} });
   await cleanupPrisma.stockMovement.deleteMany({ where: {} });
+  await cleanupPrisma.stockReservation.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseOrderItem.deleteMany({ where: {} });
+  await cleanupPrisma.purchaseOrder.deleteMany({ where: {} });
+  await cleanupPrisma.salesOrderItem.deleteMany({ where: {} });
+  await cleanupPrisma.salesOrder.deleteMany({ where: {} });
+  await cleanupPrisma.auditLog.deleteMany({ where: {} });
   await cleanupPrisma.stockBalance.deleteMany({ where: {} });
   // Note: We don't delete products, warehouses, users as they're reference data
 });

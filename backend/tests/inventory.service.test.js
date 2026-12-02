@@ -8,6 +8,7 @@ import {
   lockBalance,
   computeRequestHash,
   validateAndParseDecimalQuantity,
+  setPrismaClient,
 } from "../src/services/inventory.service.js";
 import { prisma, cleanupPrisma } from "./setup.js";
 
@@ -768,8 +769,10 @@ describe("Inventory Service - Idempotency", () => {
     });
 
     it("lease expiry uses database time comparison", async () => {
-      // Create record with lease that expires in 1 second
-      const soonToExpire = new Date(Date.now() + 1000);
+      // Derive expiry from PostgreSQL clock_timestamp() to avoid host/DB clock skew
+      const [{ soonToExpire }] = await prisma.$queryRaw`
+        SELECT clock_timestamp() + interval '400 milliseconds' AS "soonToExpire"
+      `;
       await prisma.idempotencyKey.create({
         data: {
           key: "db-time-key",
@@ -782,8 +785,8 @@ describe("Inventory Service - Idempotency", () => {
         },
       });
 
-      // Wait for lease to expire (using wall clock)
-      await new Promise(r => setTimeout(r, 1100));
+      // Wait slightly longer than the DB-derived 400ms interval
+      await new Promise(r => setTimeout(r, 550));
 
       // Should be able to steal
       const result = await claimIdempotencyKey({
@@ -794,7 +797,338 @@ describe("Inventory Service - Idempotency", () => {
       });
 
       expect(result.cached).toBe(false);
-      expect(result.ownerToken).not.toBe("owner-1");
+      expect(result.ownerToken).not.toBe("00000000-0000-0000-0000-000000000040");
+    });
+
+    it("completeIdempotencyKey rejects expired lease using database time", async () => {
+      const [{ expiredAt }] = await prisma.$queryRaw`
+        SELECT clock_timestamp() - interval '1 second' AS "expiredAt"
+      `;
+      const ownerToken = "00000000-0000-0000-0000-000000000041";
+
+      await prisma.idempotencyKey.create({
+        data: {
+          key: "complete-expired-key",
+          actorId: testUserId,
+          operation: "STOCK_ADJUSTMENT",
+          requestHash: "test-hash",
+          status: "PROCESSING",
+          ownerToken,
+          leaseExpiresAt: expiredAt,
+        },
+      });
+
+      await expect(
+        prisma.$transaction((tx) =>
+          completeIdempotencyKey(tx, {
+            actorId: testUserId,
+            operation: "STOCK_ADJUSTMENT",
+            idempotencyKey: "complete-expired-key",
+            ownerToken,
+            status: "COMPLETED",
+            responseCode: 201,
+            responseBody: { ok: true },
+          })
+        )
+      ).rejects.toMatchObject({
+        status: 409,
+        code: "IDEMPOTENCY_LEASE_EXPIRED",
+      });
+    });
+
+    it("claimIdempotencyKey recovers from transient P2002 race", async () => {
+      let createCalls = 0;
+      const mockClient = {
+        $queryRaw: async () => [{ now: new Date() }],
+        idempotencyKey: {
+          findUnique: async () => {
+            if (createCalls === 0) return null;
+            return {
+              id: "id-1",
+              status: "COMPLETED",
+              requestHash: "test-hash",
+              responseCode: 201,
+              responseBody: { ok: true },
+            };
+          },
+          create: async () => {
+            createCalls += 1;
+            const err = new Error("Unique constraint failed");
+            err.code = "P2002";
+            throw err;
+          },
+        },
+      };
+
+      setPrismaClient(mockClient);
+      try {
+        const result = await claimIdempotencyKey({
+          actorId: testUserId,
+          operation: "STOCK_ADJUSTMENT",
+          idempotencyKey: "mock-p2002-recover",
+          requestHash: "test-hash",
+        });
+        expect(result.cached).toBe(true);
+        expect(createCalls).toBe(1);
+      } finally {
+        setPrismaClient(prisma);
+      }
+    });
+
+    it("claimIdempotencyKey bounds repeated P2002 retries and fails with 409", async () => {
+      let createCalls = 0;
+      const mockClient = {
+        $queryRaw: async () => [{ now: new Date() }],
+        idempotencyKey: {
+          findUnique: async () => null,
+          create: async () => {
+            createCalls += 1;
+            const err = new Error("Unique constraint failed");
+            err.code = "P2002";
+            throw err;
+          },
+        },
+      };
+
+      setPrismaClient(mockClient);
+      try {
+        await expect(
+          claimIdempotencyKey({
+            actorId: testUserId,
+            operation: "STOCK_ADJUSTMENT",
+            idempotencyKey: "mock-p2002-exhaust",
+            requestHash: "test-hash",
+          })
+        ).rejects.toMatchObject({
+          status: 409,
+          code: "IDEMPOTENCY_CONFLICT",
+        });
+        expect(createCalls).toBe(4);
+      } finally {
+        setPrismaClient(prisma);
+      }
+    });
+
+    it("claimIdempotencyKey does not retry non-P2002 errors", async () => {
+      let createCalls = 0;
+      const mockClient = {
+        $queryRaw: async () => [{ now: new Date() }],
+        idempotencyKey: {
+          findUnique: async () => null,
+          create: async () => {
+            createCalls += 1;
+            const err = new Error("Database connection lost");
+            err.code = "P1001";
+            throw err;
+          },
+        },
+      };
+
+      setPrismaClient(mockClient);
+      try {
+        await expect(
+          claimIdempotencyKey({
+            actorId: testUserId,
+            operation: "STOCK_ADJUSTMENT",
+            idempotencyKey: "mock-non-p2002",
+            requestHash: "test-hash",
+          })
+        ).rejects.toMatchObject({
+          code: "P1001",
+        });
+        expect(createCalls).toBe(1);
+      } finally {
+        setPrismaClient(prisma);
+      }
+    });
+  });
+
+  describe("Reserved Inventory & Inactive Resource Validation", () => {
+    it("prevents ADJUSTMENT_OUT from reducing onHand below reserved quantity", async () => {
+      await cleanupPrisma.stockBalance.upsert({
+        where: {
+          productId_warehouseId: {
+            productId: testProductId,
+            warehouseId: testWarehouseAId,
+          },
+        },
+        update: { onHand: new Decimal("10.000"), reserved: new Decimal("4.000") },
+        create: {
+          productId: testProductId,
+          warehouseId: testWarehouseAId,
+          onHand: new Decimal("10.000"),
+          reserved: new Decimal("4.000"),
+        },
+      });
+
+      const movementsBefore = await prisma.stockMovement.count();
+
+      const payload = {
+        productId: testProductId,
+        warehouseId: testWarehouseAId,
+        quantity: "7",
+        type: "ADJUSTMENT_OUT",
+        notes: "Should fail reserved check",
+      };
+
+      await expect(
+        createAdjustment({
+          ...payload,
+          actorId: testUserId,
+          idempotencyKey: "reserved-check-key",
+          requestHash: computeRequestHash(payload),
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        message: "Insufficient available stock.",
+      });
+
+      const finalBalance = await prisma.stockBalance.findUnique({
+        where: {
+          productId_warehouseId: {
+            productId: testProductId,
+            warehouseId: testWarehouseAId,
+          },
+        },
+      });
+      expect(finalBalance.onHand.toFixed(3)).toBe("10.000");
+      expect(finalBalance.reserved.toFixed(3)).toBe("4.000");
+
+      const movementsAfter = await prisma.stockMovement.count();
+      expect(movementsAfter).toBe(movementsBefore);
+    });
+
+    it("rejects adjustment for inactive product", async () => {
+      const category = await cleanupPrisma.category.findFirst();
+      const inactiveProduct = await cleanupPrisma.product.create({
+        data: {
+          sku: `INACTIVE-SKU-${Date.now()}`,
+          name: "Inactive Product",
+          categoryId: category.id,
+          isActive: false,
+        },
+      });
+
+      try {
+        const payload = {
+          productId: inactiveProduct.id,
+          warehouseId: testWarehouseAId,
+          quantity: "2",
+          type: "ADJUSTMENT_IN",
+        };
+        await expect(
+          createAdjustment({
+            ...payload,
+            actorId: testUserId,
+            idempotencyKey: "inactive-prod-adj",
+            requestHash: computeRequestHash(payload),
+          })
+        ).rejects.toMatchObject({
+          status: 400,
+          code: "INACTIVE_PRODUCT",
+        });
+      } finally {
+        await cleanupPrisma.product.delete({ where: { id: inactiveProduct.id } });
+      }
+    });
+
+    it("rejects adjustment for inactive warehouse", async () => {
+      const inactiveWh = await cleanupPrisma.warehouse.create({
+        data: {
+          name: `Inactive WH ${Date.now()}`,
+          isActive: false,
+        },
+      });
+
+      try {
+        const payload = {
+          productId: testProductId,
+          warehouseId: inactiveWh.id,
+          quantity: "2",
+          type: "ADJUSTMENT_IN",
+        };
+        await expect(
+          createAdjustment({
+            ...payload,
+            actorId: testUserId,
+            idempotencyKey: "inactive-wh-adj",
+            requestHash: computeRequestHash(payload),
+          })
+        ).rejects.toMatchObject({
+          status: 400,
+          code: "INACTIVE_WAREHOUSE",
+        });
+      } finally {
+        await cleanupPrisma.warehouse.delete({ where: { id: inactiveWh.id } });
+      }
+    });
+
+    it("rejects transfer for inactive product, inactive source, and inactive destination", async () => {
+      const category = await cleanupPrisma.category.findFirst();
+      const inactiveProduct = await cleanupPrisma.product.create({
+        data: {
+          sku: `INACTIVE-TRF-${Date.now()}`,
+          name: "Inactive Transfer Product",
+          categoryId: category.id,
+          isActive: false,
+        },
+      });
+      const inactiveWh = await cleanupPrisma.warehouse.create({
+        data: {
+          name: `Inactive Trf WH ${Date.now()}`,
+          isActive: false,
+        },
+      });
+
+      try {
+        const p1 = {
+          productId: inactiveProduct.id,
+          fromWarehouseId: testWarehouseAId,
+          toWarehouseId: testWarehouseBId,
+          quantity: "1",
+        };
+        await expect(
+          createTransfer({
+            ...p1,
+            actorId: testUserId,
+            idempotencyKey: "inactive-prod-trf",
+            requestHash: computeRequestHash(p1),
+          })
+        ).rejects.toMatchObject({ status: 400, code: "INACTIVE_PRODUCT" });
+
+        const p2 = {
+          productId: testProductId,
+          fromWarehouseId: inactiveWh.id,
+          toWarehouseId: testWarehouseBId,
+          quantity: "1",
+        };
+        await expect(
+          createTransfer({
+            ...p2,
+            actorId: testUserId,
+            idempotencyKey: "inactive-src-trf",
+            requestHash: computeRequestHash(p2),
+          })
+        ).rejects.toMatchObject({ status: 400, code: "INACTIVE_WAREHOUSE" });
+
+        const p3 = {
+          productId: testProductId,
+          fromWarehouseId: testWarehouseAId,
+          toWarehouseId: inactiveWh.id,
+          quantity: "1",
+        };
+        await expect(
+          createTransfer({
+            ...p3,
+            actorId: testUserId,
+            idempotencyKey: "inactive-dst-trf",
+            requestHash: computeRequestHash(p3),
+          })
+        ).rejects.toMatchObject({ status: 400, code: "INACTIVE_WAREHOUSE" });
+      } finally {
+        await cleanupPrisma.product.delete({ where: { id: inactiveProduct.id } });
+        await cleanupPrisma.warehouse.delete({ where: { id: inactiveWh.id } });
+      }
     });
   });
 });
