@@ -1,148 +1,106 @@
-# Nexora ERP
+# Nexora ERP — Inventory, Sales & Purchasing Management MVP
 
-**Enterprise Resource Planning System**
+**Author:** Firomsa Girma Worku  
+**Nexora Applicant ID:** `NXT-2026-01156`  
+**Program:** Nexora Technologies Full-Stack Internship Program  
 
-Nexora ERP is a web-based ERP solution designed to centralize inventory, sales, purchasing, and business operations for small and medium-sized businesses.
+---
 
-## Project Overview
+## Project Idea & Overview
 
-The system aims to provide a centralized platform for managing products, categories, suppliers, customers, warehouses, stock movements, and business transactions.
+Small and medium-sized businesses often track products, stock counts, customer orders, and supplier purchases across disconnected spreadsheets, leading to overselling, stock discrepancies, and weak auditability.
 
-The project is being developed as part of the Nexora Technologies Internship Program.
+**Nexora ERP** solves this as a centralized **Modular Monolith** web application that connects products, warehouses, stock balances, suppliers, customers, purchasing, and sales through shared relational data, atomic PostgreSQL transactions, and role-based access control (**Admin**, **Manager**, **Sales**, **Warehouse**).
+
+### Key Capabilities
+- **Authentication & RBAC:** JWT (`HS256`) authentication, `bcryptjs` password hashing, role-based route and service guards, and employee administration (`/users`).
+- **Dashboard & Analytics:** Live operational KPIs (Sales Total, Pending Orders, Low-Stock Alerts, Products, Warehouses, Suppliers, Customers) and a Recharts sales revenue trend chart.
+- **Catalogue & Warehouses:** Product & category administration and multi-warehouse configuration.
+- **Inventory & Ledger:** Real-time `onHand`, `reserved`, and `available` stock balances, append-only `stock_movements` ledger, idempotent stock adjustments, and deadlock-safe inter-warehouse transfers.
+- **Purchasing & Partial Receiving:** Supplier management, Purchase Orders (`DRAFT`, `ORDERED`, `PARTIALLY_RECEIVED`, `FULLY_RECEIVED`, `CANCELLED`), and multi-delivery goods receiving with over-receiving prevention.
+- **Sales & Atomic Fulfillment:** Customer management, Sales Orders (`DRAFT`, `CONFIRMED`, `FULFILLED`, `CANCELLED`), stock reservation on confirmation, reservation release on cancellation, and atomic fulfillment with duplicate-operation prevention.
+- **Audit Trail & CSV Reports:** Append-only `audit_logs` viewer (`/audit-logs`) and CSV exports (`/api/reports/sales/csv`, `/api/reports/stock/csv`).
+- **Explicit Demo Mode:** Frontend preview mode (`WorkflowModeBanner`) for exploring Purchasing, Inventory, and Sales UI workflows without mutating the database.
+
+---
 
 ## Technology Stack
 
-| Layer | Technology |
+| Layer | Technologies |
 |---|---|
-| Frontend | React, Vite, TypeScript |
-| Backend | Node.js, Express 5 |
-| Database | PostgreSQL |
-| ORM | Prisma 7 |
-| Authentication | JWT, bcrypt |
-| Validation | Zod |
-| Security | Helmet, CORS |
-| Containerization | Docker Compose |
-| Testing | Jest, Supertest |
+| **Frontend** | React 19, Vite 8, JavaScript (ES6+ Modules), Tailwind CSS 3, Radix UI (shadcn/ui), React Router 8, TanStack Query 5, Zustand 5, React Hook Form, Zod, Recharts, Axios, Lucide React |
+| **Backend** | Node.js, Express 5, JavaScript (ES6+ Modules), Prisma ORM 7, Zod 4, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS, Express Rate Limit |
+| **Database** | PostgreSQL 17 (Docker Compose) with 19 Prisma models and transactional row-level locking (`SELECT ... FOR UPDATE`) |
+| **Testing & Lint** | Jest, Supertest, Node `node --test`, Oxlint |
+| **API Docs** | OpenAPI 3.0.3 (`GET /api/docs.json`) |
 
-## Current Implementation Status
+---
 
-### Completed
-
-- Backend project initialization.
-- Express API setup.
-- PostgreSQL Docker environment.
-- Prisma database schema.
-- Initial database migration.
-- Prisma Client configuration.
-- Database seeding.
-- Initial application roles.
-- Product categories and main warehouse.
-- API health endpoint.
-- Database health endpoint.
-- Error handling and unknown-route handling.
-
-### In Progress
-
-- Authentication and user management.
-- Role-based authorization.
-- Inventory management.
-- Supplier and customer management.
-- Sales and purchasing modules.
-- Dashboard and reporting.
-
-## Database
-
-The initial database contains 11 models:
-
-1. Role
-2. User
-3. Supplier
-4. Customer
-5. Category
-6. Product
-7. Warehouse
-8. StockBalance
-9. StockMovement
-10. AuditLog
-11. IdempotencyKey
-
-Database migrations are managed using Prisma Migrate.
-
-## Getting Started
+## Getting Started (Quick Start)
 
 ### Prerequisites
+- **Node.js** (v20+ recommended) & **npm**
+- **Docker Desktop** (for PostgreSQL)
 
-- Node.js
-- npm
-- Docker Desktop
-- PostgreSQL-compatible environment
+### 1. Clone & Configure Environment
+```bash
+git clone https://github.com/fromsagirma/nexora-erp.git
+cd nexora-erp
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+```
+Update `.env` with strong local passwords and a random `JWT_SECRET` (never commit `.env` or `.env.test`).
 
-### Setup
-
-1. Clone the repository.
-2. Copy `.env.example` to `.env`.
-3. Configure the database credentials.
-4. Start PostgreSQL:
-
+### 2. Start PostgreSQL
 ```bash
 docker compose up -d
 ```
 
-5. Install backend dependencies:
-
+### 3. Setup & Start Backend (`http://localhost:8000`)
 ```bash
 cd backend
 npm install
-```
-
-6. Generate Prisma Client:
-
-```bash
 npx prisma generate
-```
-
-7. Apply database migrations:
-
-```bash
-npx prisma migrate dev
-```
-
-8. Seed initial data:
-
-```bash
+npx prisma migrate deploy
 npm run db:seed
+npm run dev
 ```
+*(Optional: run `npm run db:create-admin` to create an initial Admin account.)*
 
-9. Start the API:
-
+### 4. Setup & Start Frontend (`http://localhost:5173`)
+In a new terminal from the repository root:
 ```bash
+cd frontend
+npm install
 npm run dev
 ```
 
-## API Health Checks
+Open `http://localhost:5173` in your browser.  
+OpenAPI specification is available at `http://localhost:8000/api/docs.json`.
 
-```text
-GET /api/health
-GET /api/health/db
+---
+
+## Verification & Test Commands
+
+### Backend (Jest + Supertest against `nexora_erp_test`)
+```bash
+cd backend
+npm test
 ```
 
-Default development API address:
-
-```text
-http://localhost:8000
+### Frontend (Lint, Unit Tests & Production Build)
+```bash
+cd frontend
+npm run lint
+node --test tests/*.test.mjs
+npm run build
 ```
+
+---
 
 ## Documentation
-
-- Database design: `docs/database/`
-- Requirements analysis: `docs/requirements/`
-- System architecture: `docs/architecture/`
-- Technical proposal: `docs/proposal/`
-
-## Development
-
-The project follows a modular backend architecture. Business logic will be separated into routes, controllers, services, middleware, and database access.
-
-## Project Status
-
-Day 7: Initial backend infrastructure and database foundation completed. Business module implementation continues in the following development phase.
+- [Technical Proposal](docs/proposal/technical-proposal.md)
+- [Functional Requirements](docs/requirements/functional-requirements.md)
+- [System Architecture](docs/architecture/system-architecture.md)
+- [Database ERD](docs/database/erd.md)
+- [Testing Plan](docs/testing/testing-plan.md)
