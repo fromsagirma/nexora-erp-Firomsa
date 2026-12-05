@@ -1,25 +1,115 @@
+import { Suspense, lazy } from "react";
 import { createBrowserRouter } from "react-router";
 import { AppLayout } from "@/layouts/AppLayout";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { NotFoundPage } from "@/app/ModulePendingPage";
 import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute";
-import { LoginPage } from "@/features/auth/pages/LoginPage";
-import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
-import { CategoriesPage } from "@/features/catalogue/pages/CategoriesPage";
-import { ProductsPage } from "@/features/catalogue/pages/ProductsPage";
-import { WarehousesPage } from "@/features/warehouses/pages/WarehousesPage";
-import { InventoryBalancesPage } from "@/features/inventory/pages/InventoryBalancesPage";
-import { InventoryMovementsPage } from "@/features/inventory/pages/InventoryMovementsPage";
-import { InventoryAdjustmentsPage } from "@/features/inventory/pages/InventoryAdjustmentsPage";
-import { InventoryTransfersPage } from "@/features/inventory/pages/InventoryTransfersPage";
-import { SuppliersPage } from "@/features/suppliers/pages/SuppliersPage";
-import { PurchaseOrdersPage } from "@/features/purchasing/pages/PurchaseOrdersPage";
-import { GoodsReceivingPage } from "@/features/purchasing/pages/GoodsReceivingPage";
-import { CustomersPage } from "@/features/customers/pages/CustomersPage";
-import { SalesOrdersPage } from "@/features/sales/pages/SalesOrdersPage";
-import { SalesDeliveriesPage } from "@/features/sales/pages/SalesDeliveriesPage";
-import { AuditLogsPage } from "@/features/audit/pages/AuditLogsPage";
-import { UsersPage } from "@/features/users/pages/UsersPage";
+import { RequirePermission } from "@/features/auth/components/RequirePermission";
+import { LoadingState } from "@/components/shared/LoadingState";
+import { PERMISSIONS } from "@/lib/permissions";
+
+function lazyPage(importer, exportName, permission = null) {
+  const Component = lazy(() =>
+    importer().then((mod) => ({ default: mod[exportName] }))
+  );
+
+  const element = (
+    <Suspense fallback={<LoadingState label="Loading page..." />}>
+      <Component />
+    </Suspense>
+  );
+
+  return permission ? (
+    <RequirePermission permission={permission}>{element}</RequirePermission>
+  ) : (
+    element
+  );
+}
+
+const loginPage = lazyPage(
+  () => import("@/features/auth/pages/LoginPage"),
+  "LoginPage"
+);
+const dashboardPage = lazyPage(
+  () => import("@/features/dashboard/pages/DashboardPage"),
+  "DashboardPage",
+  PERMISSIONS.DASHBOARD_VIEW
+);
+const categoriesPage = lazyPage(
+  () => import("@/features/catalogue/pages/CategoriesPage"),
+  "CategoriesPage",
+  PERMISSIONS.CATALOGUE_VIEW
+);
+const productsPage = lazyPage(
+  () => import("@/features/catalogue/pages/ProductsPage"),
+  "ProductsPage",
+  PERMISSIONS.CATALOGUE_VIEW
+);
+const warehousesPage = lazyPage(
+  () => import("@/features/warehouses/pages/WarehousesPage"),
+  "WarehousesPage",
+  PERMISSIONS.WAREHOUSES_VIEW
+);
+const inventoryBalancesPage = lazyPage(
+  () => import("@/features/inventory/pages/InventoryBalancesPage"),
+  "InventoryBalancesPage",
+  PERMISSIONS.INVENTORY_BALANCES_VIEW
+);
+const inventoryMovementsPage = lazyPage(
+  () => import("@/features/inventory/pages/InventoryMovementsPage"),
+  "InventoryMovementsPage",
+  PERMISSIONS.INVENTORY_MOVEMENTS_VIEW
+);
+const inventoryAdjustmentsPage = lazyPage(
+  () => import("@/features/inventory/pages/InventoryAdjustmentsPage"),
+  "InventoryAdjustmentsPage",
+  PERMISSIONS.INVENTORY_ADJUSTMENTS_VIEW
+);
+const inventoryTransfersPage = lazyPage(
+  () => import("@/features/inventory/pages/InventoryTransfersPage"),
+  "InventoryTransfersPage",
+  PERMISSIONS.INVENTORY_TRANSFERS_CREATE
+);
+const suppliersPage = lazyPage(
+  () => import("@/features/suppliers/pages/SuppliersPage"),
+  "SuppliersPage",
+  PERMISSIONS.SUPPLIERS_VIEW
+);
+const purchaseOrdersPage = lazyPage(
+  () => import("@/features/purchasing/pages/PurchaseOrdersPage"),
+  "PurchaseOrdersPage",
+  PERMISSIONS.PURCHASING_ORDERS_VIEW
+);
+const goodsReceivingPage = lazyPage(
+  () => import("@/features/purchasing/pages/GoodsReceivingPage"),
+  "GoodsReceivingPage",
+  PERMISSIONS.PURCHASING_RECEIPTS_VIEW
+);
+const customersPage = lazyPage(
+  () => import("@/features/customers/pages/CustomersPage"),
+  "CustomersPage",
+  PERMISSIONS.CUSTOMERS_VIEW
+);
+const salesOrdersPage = lazyPage(
+  () => import("@/features/sales/pages/SalesOrdersPage"),
+  "SalesOrdersPage",
+  PERMISSIONS.SALES_ORDERS_VIEW
+);
+const salesDeliveriesPage = lazyPage(
+  () => import("@/features/sales/pages/SalesDeliveriesPage"),
+  "SalesDeliveriesPage",
+  PERMISSIONS.SALES_ORDERS_FULFILL
+);
+const auditLogsPage = lazyPage(
+  () => import("@/features/audit/pages/AuditLogsPage"),
+  "AuditLogsPage",
+  PERMISSIONS.AUDIT_VIEW
+);
+const usersPage = lazyPage(
+  () => import("@/features/users/pages/UsersPage"),
+  "UsersPage",
+  PERMISSIONS.USERS_VIEW
+);
 
 export const router = createBrowserRouter([
   {
@@ -28,7 +118,7 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <LoginPage />,
+        element: loginPage,
       },
     ],
   },
@@ -41,67 +131,67 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <DashboardPage />,
+            element: dashboardPage,
           },
           {
             path: "catalogue/categories",
-            element: <CategoriesPage />,
+            element: categoriesPage,
           },
           {
             path: "catalogue/products",
-            element: <ProductsPage />,
+            element: productsPage,
           },
           {
             path: "warehouses",
-            element: <WarehousesPage />,
+            element: warehousesPage,
           },
           {
             path: "inventory/balances",
-            element: <InventoryBalancesPage />,
+            element: inventoryBalancesPage,
           },
           {
             path: "inventory/movements",
-            element: <InventoryMovementsPage />,
+            element: inventoryMovementsPage,
           },
           {
             path: "inventory/adjustments",
-            element: <InventoryAdjustmentsPage />,
+            element: inventoryAdjustmentsPage,
           },
           {
             path: "inventory/transfers",
-            element: <InventoryTransfersPage />,
+            element: inventoryTransfersPage,
           },
           {
             path: "suppliers",
-            element: <SuppliersPage />,
+            element: suppliersPage,
           },
           {
             path: "purchasing/orders",
-            element: <PurchaseOrdersPage />,
+            element: purchaseOrdersPage,
           },
           {
             path: "purchasing/receiving",
-            element: <GoodsReceivingPage />,
+            element: goodsReceivingPage,
           },
           {
             path: "customers",
-            element: <CustomersPage />,
+            element: customersPage,
           },
           {
             path: "sales/orders",
-            element: <SalesOrdersPage />,
+            element: salesOrdersPage,
           },
           {
             path: "sales/deliveries",
-            element: <SalesDeliveriesPage />,
+            element: salesDeliveriesPage,
           },
           {
             path: "audit-logs",
-            element: <AuditLogsPage />,
+            element: auditLogsPage,
           },
           {
             path: "users",
-            element: <UsersPage />,
+            element: usersPage,
           },
           {
             path: "*",

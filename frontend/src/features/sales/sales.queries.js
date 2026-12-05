@@ -9,12 +9,13 @@ export const salesKeys = {
   availability: (mode) => [...salesKeys.all, "availability", mode],
 };
 
-export function useSalesOrders(mode, params) {
+export function useSalesOrders(mode, params, { enabled = true } = {}) {
   const isDemo = mode === "demo";
   return useQuery({
     queryKey: salesKeys.orders(mode, params),
     queryFn: () =>
       isDemo ? salesDemo.listSalesOrders(params) : salesApi.listSalesOrders(params),
+    enabled,
     placeholderData: keepPreviousData,
     select: (res) => res?.data ?? { items: [], total: 0, page: 1, pages: 1, limit: 10 },
   });

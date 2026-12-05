@@ -28,11 +28,11 @@ import { UserFormDialog } from "@/features/users/components/UserFormDialog";
 import { USER_ROLES } from "@/features/users/schemas/user.schema";
 import { useUpdateUserStatus, useUsers } from "@/features/users/users.queries";
 import { useDebounce } from "@/hooks/useDebounce";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 
 function UsersPage() {
   const currentUser = useAuthStore((state) => state.user);
-  const isAdmin = hasRole(currentUser, ["Admin"]);
+  const isAdmin = hasPermission(currentUser, PERMISSIONS.USERS_VIEW);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");

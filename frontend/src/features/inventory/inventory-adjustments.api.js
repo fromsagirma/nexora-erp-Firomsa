@@ -25,4 +25,22 @@ export const inventoryAdjustmentsApi = {
         ...params,
       },
     }),
+
+  listAdjustmentRequests: (params) =>
+    api.get("/inventory/adjustments", { params }),
+
+  createAdjustmentRequest: ({ productId, warehouseId, quantity, type, notes }) =>
+    api.post("/inventory/adjustments/requests", {
+      productId,
+      warehouseId,
+      quantity,
+      type,
+      ...(notes ? { notes } : {}),
+    }),
+
+  approveAdjustmentRequest: (id) =>
+    api.post(`/inventory/adjustments/${id}/approve`),
+
+  rejectAdjustmentRequest: (id) =>
+    api.post(`/inventory/adjustments/${id}/reject`),
 };

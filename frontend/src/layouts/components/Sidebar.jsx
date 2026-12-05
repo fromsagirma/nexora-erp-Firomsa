@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/sheet";
 import { NAVIGATION_ITEMS } from "@/layouts/components/navigation.config";
 import { useAuthStore } from "@/features/auth/auth.store";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 function SidebarBrand({ collapsed = false }) {
@@ -40,14 +40,34 @@ function SidebarBrand({ collapsed = false }) {
   );
 }
 
+function isNavItemAllowed(user, item) {
+  if (item.permission) {
+    return hasPermission(user, item.permission);
+  }
+  return true;
+}
+
 function SidebarNav({ collapsed = false, onNavigate, onExpandSidebar }) {
   const { pathname } = useLocation();
   const user = useAuthStore((state) => state.user);
   const [openGroups, setOpenGroups] = useState({});
 
-  const visibleItems = NAVIGATION_ITEMS.filter(
-    (item) => !item.roles || hasRole(user, item.roles)
-  );
+  const visibleItems = NAVIGATION_ITEMS.reduce((acc, item) => {
+    if (item.children) {
+      const visibleChildren = item.children.filter((child) =>
+        isNavItemAllowed(user, child)
+      );
+      if (visibleChildren.length > 0) {
+        acc.push({ ...item, children: visibleChildren });
+      }
+      return acc;
+    }
+
+    if (isNavItemAllowed(user, item)) {
+      acc.push(item);
+    }
+    return acc;
+  }, []);
 
   const toggleGroup = (id, currentlyOpen) => {
     if (collapsed) {

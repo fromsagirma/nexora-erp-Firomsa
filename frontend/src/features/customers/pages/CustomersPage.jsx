@@ -32,6 +32,8 @@ import { WorkflowModeBanner } from "@/features/inventory/components/WorkflowMode
 import { CustomerFormDialog } from "@/features/customers/components/CustomerFormDialog";
 import { useCustomers } from "@/features/customers/customers.queries";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
 
 function CustomersPage() {
@@ -109,16 +111,18 @@ function CustomersPage() {
         title="Customers"
         description="Manage customer accounts, contact information, and active status."
         actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setEditingCustomer(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New customer</span>
-          </Button>
+          <Can permission={PERMISSIONS.CUSTOMERS_CREATE}>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingCustomer(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New customer</span>
+            </Button>
+          </Can>
         }
       />
 
@@ -197,15 +201,17 @@ function CustomersPage() {
                     <Eye className="h-4 w-4" aria-hidden="true" />
                     <span>View details</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setEditingCustomer(row);
-                      setFormOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden="true" />
-                    <span>Edit customer</span>
-                  </DropdownMenuItem>
+                  <Can permission={PERMISSIONS.CUSTOMERS_UPDATE}>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setEditingCustomer(row);
+                        setFormOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      <span>Edit customer</span>
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

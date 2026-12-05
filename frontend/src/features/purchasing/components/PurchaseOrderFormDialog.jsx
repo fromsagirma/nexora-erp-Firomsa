@@ -51,7 +51,7 @@ function PurchaseOrderFormDialog({ open, onOpenChange, mode, onSuccess }) {
     resolver: zodResolver(purchaseOrderSchema),
     defaultValues: {
       supplierId: "",
-      items: [{ productId: "", quantityOrdered: "1", unitCost: "0.00" }],
+      items: [{ productId: "", quantityOrdered: "1", unitCost: "" }],
     },
   });
 
@@ -64,7 +64,7 @@ function PurchaseOrderFormDialog({ open, onOpenChange, mode, onSuccess }) {
       resetMutation();
       reset({
         supplierId: "",
-        items: [{ productId: "", quantityOrdered: "1", unitCost: "0.00" }],
+        items: [{ productId: "", quantityOrdered: "1", unitCost: "" }],
       });
     }
   }, [open, reset, resetMutation]);
@@ -153,7 +153,7 @@ function PurchaseOrderFormDialog({ open, onOpenChange, mode, onSuccess }) {
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    append({ productId: "", quantityOrdered: "1", unitCost: "0.00" })
+                    append({ productId: "", quantityOrdered: "1", unitCost: "" })
                   }
                   disabled={pending}
                 >

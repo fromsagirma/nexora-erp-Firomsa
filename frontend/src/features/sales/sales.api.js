@@ -6,9 +6,9 @@ import { inventoryApi } from "@/features/inventory/inventory.api";
 export const salesApi = {
   getInventoryAvailability: async () => {
     const [balancesRes, productsRes, warehousesRes] = await Promise.all([
-      inventoryApi.getBalances({ page: 1, limit: 100 }),
-      catalogueApi.getProducts({ page: 1, limit: 100, isActive: "true" }),
-      warehousesApi.getWarehouses({ page: 1, limit: 100, isActive: "true" }),
+      inventoryApi.getBalances({ page: 1, limit: 50 }),
+      catalogueApi.getProducts({ page: 1, limit: 50, isActive: "true" }),
+      warehousesApi.getWarehouses({ page: 1, limit: 50, isActive: "true" }),
     ]);
 
     return {

@@ -32,6 +32,8 @@ import { WorkflowModeBanner } from "@/features/inventory/components/WorkflowMode
 import { SupplierFormDialog } from "@/features/suppliers/components/SupplierFormDialog";
 import { useSuppliers } from "@/features/suppliers/suppliers.queries";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
 
 function SuppliersPage() {
@@ -112,17 +114,19 @@ function SuppliersPage() {
         title="Suppliers"
         description="Manage vendor records and active supplier contacts."
         actions={
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEditingSupplier(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Supplier</span>
-          </Button>
+          <Can permission={PERMISSIONS.SUPPLIERS_MANAGE}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingSupplier(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New Supplier</span>
+            </Button>
+          </Can>
         }
       />
 
@@ -215,15 +219,17 @@ function SuppliersPage() {
                     <Eye className="h-4 w-4" aria-hidden="true" />
                     <span>View details</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setEditingSupplier(row);
-                      setFormOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden="true" />
-                    <span>Edit supplier</span>
-                  </DropdownMenuItem>
+                  <Can permission={PERMISSIONS.SUPPLIERS_MANAGE}>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setEditingSupplier(row);
+                        setFormOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      <span>Edit supplier</span>
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

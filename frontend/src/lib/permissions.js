@@ -8,6 +8,42 @@
  * All helpers fail closed when user, role, or permission data is missing.
  */
 
+export const PERMISSIONS = {
+  DASHBOARD_VIEW: "dashboard.view",
+  DASHBOARD_PURCHASING_VIEW: "dashboard.purchasing.view",
+  CATALOGUE_VIEW: "catalogue.view",
+  CATALOGUE_MANAGE: "catalogue.manage",
+  WAREHOUSES_VIEW: "warehouses.view",
+  WAREHOUSES_MANAGE: "warehouses.manage",
+  INVENTORY_BALANCES_VIEW: "inventory.balances.view",
+  INVENTORY_MOVEMENTS_VIEW: "inventory.movements.view",
+  INVENTORY_ADJUSTMENTS_VIEW: "inventory.adjustments.view",
+  INVENTORY_ADJUSTMENTS_CREATE: "inventory.adjustments.create",
+  INVENTORY_ADJUSTMENTS_DIRECT: "inventory.adjustments.direct",
+  INVENTORY_ADJUSTMENTS_APPROVE: "inventory.adjustments.approve",
+  INVENTORY_TRANSFERS_CREATE: "inventory.transfers.create",
+  SUPPLIERS_VIEW: "suppliers.view",
+  SUPPLIERS_MANAGE: "suppliers.manage",
+  PURCHASING_ORDERS_VIEW: "purchasing.orders.view",
+  PURCHASING_ORDERS_MANAGE: "purchasing.orders.manage",
+  PURCHASING_RECEIPTS_VIEW: "purchasing.receipts.view",
+  PURCHASING_RECEIPTS_CREATE: "purchasing.receipts.create",
+  CUSTOMERS_VIEW: "customers.view",
+  CUSTOMERS_CREATE: "customers.create",
+  CUSTOMERS_UPDATE: "customers.update",
+  SALES_ORDERS_VIEW: "sales.orders.view",
+  SALES_ORDERS_CREATE: "sales.orders.create",
+  SALES_ORDERS_UPDATE: "sales.orders.update",
+  SALES_ORDERS_CONFIRM: "sales.orders.confirm",
+  SALES_ORDERS_CANCEL: "sales.orders.cancel",
+  SALES_ORDERS_FULFILL: "sales.orders.fulfill",
+  REPORTS_SALES_EXPORT: "reports.sales.export",
+  REPORTS_STOCK_EXPORT: "reports.stock.export",
+  AUDIT_VIEW: "audit.view",
+  USERS_VIEW: "users.view",
+  USERS_MANAGE: "users.manage",
+};
+
 export function getUserPermissions(user) {
   if (!user || !Array.isArray(user.permissions)) {
     return [];

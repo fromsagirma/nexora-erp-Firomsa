@@ -16,6 +16,7 @@ let activeInitPromise = null;
 export const useAuthStore = create((set, get) => ({
   user: null,
   accessToken: null,
+  refreshToken: null,
   status: AUTH_STATUS.UNAUTHENTICATED,
   isInitializing: false,
   error: null,
@@ -27,10 +28,11 @@ export const useAuthStore = create((set, get) => ({
       user: user ?? null,
     }),
 
-  setAuthenticated: ({ user, accessToken }) =>
+  setAuthenticated: ({ user, accessToken, refreshToken = null }) =>
     set({
       user: user ?? null,
       accessToken: accessToken ?? null,
+      refreshToken: refreshToken ?? null,
       status:
         user && accessToken
           ? AUTH_STATUS.AUTHENTICATED
@@ -45,6 +47,7 @@ export const useAuthStore = create((set, get) => ({
     set({
       user: null,
       accessToken: null,
+      refreshToken: null,
       status: AUTH_STATUS.UNAUTHENTICATED,
       isInitializing: false,
       error,
@@ -86,6 +89,7 @@ export const useAuthStore = create((set, get) => ({
     set({
       user: null,
       accessToken: null,
+      refreshToken: null,
       status: AUTH_STATUS.UNAUTHENTICATED,
       isInitializing: false,
       error: null,

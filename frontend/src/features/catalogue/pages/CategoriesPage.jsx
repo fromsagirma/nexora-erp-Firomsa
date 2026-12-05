@@ -31,9 +31,7 @@ import { CategoryFormDialog } from "@/features/catalogue/components/CategoryForm
 import { useCategories } from "@/features/catalogue/catalogue.queries";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { useDebounce } from "@/hooks/useDebounce";
-import { hasRole } from "@/lib/permissions";
-
-const MANAGE_ROLES = ["Admin", "Manager"];
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -46,7 +44,7 @@ function formatDate(iso) {
 
 function CategoriesPage() {
   const user = useAuthStore((state) => state.user);
-  const canManage = hasRole(user, MANAGE_ROLES);
+  const canManage = hasPermission(user, PERMISSIONS.CATALOGUE_MANAGE);
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("name ASC");

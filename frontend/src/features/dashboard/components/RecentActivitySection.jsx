@@ -10,8 +10,11 @@ import {
 } from "@/components/ui/card";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { LoadingState } from "@/components/shared/LoadingState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDashboardError } from "@/features/dashboard/dashboard.queries";
+import { formatUsd, getSalesOrderStatusProps } from "@/features/sales/schemas/sales-order.schema";
 
 const MOVEMENT_TYPE_VARIANTS = {
   RECEIPT: "success",
@@ -61,8 +64,25 @@ const MOVEMENT_COLUMNS = [
   },
 ];
 
-function RecentActivitySection({ movementsQuery, canViewMovements }) {
+const PO_STATUS_VARIANTS = {
+  DRAFT: "info",
+  ORDERED: "pending",
+  PARTIALLY_RECEIVED: "warning",
+  FULLY_RECEIVED: "success",
+  CANCELLED: "destructive",
+};
+
+function RecentActivitySection({
+  movementsQuery,
+  canViewMovements,
+  purchaseOrdersQuery,
+  canViewPurchasing,
+  salesOrdersQuery,
+  canViewSales,
+}) {
   const { data, isPending, isError, error, refetch } = movementsQuery;
+  const purchaseOrders = purchaseOrdersQuery?.data?.items ?? [];
+  const salesOrders = salesOrdersQuery?.data?.items ?? [];
 
   return (
     <section aria-labelledby="recent-activity-heading" className="space-y-4">
@@ -108,39 +128,120 @@ function RecentActivitySection({ movementsQuery, canViewMovements }) {
         </Card>
 
         <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle>Recent Purchasing</CardTitle>
-                <StatusBadge status="neutral" label="Not connected" />
-              </div>
-              <CardDescription>Latest purchase orders and receipts.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <EmptyState
-                icon={ShoppingBag}
-                title="Purchasing data unavailable"
-                description="Purchasing endpoints are not yet connected on the backend."
-              />
-            </CardContent>
-          </Card>
+          {canViewPurchasing ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <div>
+                  <CardTitle>Recent Purchasing</CardTitle>
+                  <CardDescription>Latest supplier purchase orders.</CardDescription>
+                </div>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/purchasing/orders">
+                    <span>View all</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {purchaseOrdersQuery?.isPending ? (
+                  <LoadingState variant="table" rows={3} label="Loading purchase orders..." />
+                ) : purchaseOrdersQuery?.isError ? (
+                  <ErrorState
+                    title="Unable to load purchasing"
+                    message={formatDashboardError(purchaseOrdersQuery.error)}
+                    onRetry={purchaseOrdersQuery.refetch}
+                  />
+                ) : purchaseOrders.length === 0 ? (
+                  <EmptyState
+                    icon={ShoppingBag}
+                    title="No purchase orders yet"
+                    description="Created purchase orders will appear here."
+                  />
+                ) : (
+                  <ul className="space-y-2.5">
+                    {purchaseOrders.map((po) => (
+                      <li
+                        key={po.id}
+                        className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-soft px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {po.supplier?.name || "Supplier"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {po.orderNumber || po.id.slice(0, 8).toUpperCase()} · {formatUsd(po.totalAmount ?? po.total ?? 0)}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          variant={PO_STATUS_VARIANTS[po.status] || "neutral"}
+                          label={po.status?.replaceAll("_", " ") || "UNKNOWN"}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
 
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle>Recent Sales</CardTitle>
-                <StatusBadge status="neutral" label="Not connected" />
-              </div>
-              <CardDescription>Latest customer sales orders.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <EmptyState
-                icon={ShoppingCart}
-                title="Sales data unavailable"
-                description="Sales endpoints are not yet connected on the backend."
-              />
-            </CardContent>
-          </Card>
+          {canViewSales ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <div>
+                  <CardTitle>Recent Sales</CardTitle>
+                  <CardDescription>Latest customer sales orders.</CardDescription>
+                </div>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/sales/orders">
+                    <span>View all</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {salesOrdersQuery?.isPending ? (
+                  <LoadingState variant="table" rows={3} label="Loading sales orders..." />
+                ) : salesOrdersQuery?.isError ? (
+                  <ErrorState
+                    title="Unable to load sales orders"
+                    message={formatDashboardError(salesOrdersQuery.error)}
+                    onRetry={salesOrdersQuery.refetch}
+                  />
+                ) : salesOrders.length === 0 ? (
+                  <EmptyState
+                    icon={ShoppingCart}
+                    title="No sales orders yet"
+                    description="Customer sales orders will appear here."
+                  />
+                ) : (
+                  <ul className="space-y-2.5">
+                    {salesOrders.map((so) => {
+                      const statusProps = getSalesOrderStatusProps(so.status);
+                      return (
+                        <li
+                          key={so.id}
+                          className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-soft px-3 py-2 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">
+                              {so.customer?.name || "Customer"}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {so.orderNumber || so.id.slice(0, 8).toUpperCase()} · {formatUsd(so.total ?? 0)}
+                            </p>
+                          </div>
+                          <StatusBadge
+                            variant={statusProps.variant}
+                            label={statusProps.label}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
     </section>

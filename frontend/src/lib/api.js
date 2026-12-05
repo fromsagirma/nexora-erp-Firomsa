@@ -5,12 +5,21 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 let getAccessToken = () => null;
 let onUnauthorized = null;
 let onForbidden = null;
+let refreshHandler = null;
+let activeRefreshPromise = null;
 
 /**
  * Registers an in-memory access token provider (configured by the auth module).
  */
 export function setAccessTokenProvider(provider) {
   getAccessToken = typeof provider === "function" ? provider : () => null;
+}
+
+/**
+ * Registers a token refresh handler for transparent 401 session renewal.
+ */
+export function setTokenRefreshHandler(handler) {
+  refreshHandler = typeof handler === "function" ? handler : null;
 }
 
 /**
@@ -67,7 +76,39 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
+    const originalConfig = error?.config;
+    const url = String(originalConfig?.url || "");
+    const isAuthEndpoint =
+      url.includes("/auth/login") ||
+      url.includes("/auth/refresh") ||
+      url.includes("/auth/logout");
+
+    if (
+      error?.response?.status === 401 &&
+      refreshHandler &&
+      originalConfig &&
+      !originalConfig._retried &&
+      !isAuthEndpoint
+    ) {
+      originalConfig._retried = true;
+      try {
+        if (!activeRefreshPromise) {
+          activeRefreshPromise = Promise.resolve(refreshHandler()).finally(() => {
+            activeRefreshPromise = null;
+          });
+        }
+        const nextToken = await activeRefreshPromise;
+        if (nextToken) {
+          originalConfig.headers = originalConfig.headers ?? {};
+          originalConfig.headers.Authorization = `Bearer ${nextToken}`;
+          return api.request(originalConfig);
+        }
+      } catch {
+        // Fall through to normalized 401 handling.
+      }
+    }
+
     const normalized = normalizeApiError(error);
 
     if (normalized.status === 401 && onUnauthorized) {

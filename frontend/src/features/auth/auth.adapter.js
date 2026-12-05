@@ -10,6 +10,7 @@ function normalizeUser(rawUser) {
     fullName: rawUser.fullName,
     email: rawUser.email,
     role: rawUser.role,
+    permissions: Array.isArray(rawUser.permissions) ? rawUser.permissions : [],
     isActive: typeof rawUser.isActive === "boolean" ? rawUser.isActive : true,
   };
 }
@@ -54,6 +55,7 @@ export const authAdapter = {
   login: async ({ email, password }) => {
     const response = await api.post("/auth/login", { email, password });
     const accessToken = response?.data?.accessToken;
+    const refreshToken = response?.data?.refreshToken ?? null;
     const user = normalizeUser(response?.data?.user);
 
     if (!accessToken || !user) {
@@ -64,7 +66,28 @@ export const authAdapter = {
       };
     }
 
-    return { user, accessToken };
+    return { user, accessToken, refreshToken };
+  },
+
+  /**
+   * POST /api/auth/refresh
+   * Exchanges a valid refresh token for a rotated { user, accessToken, refreshToken }.
+   */
+  refresh: async (refreshToken) => {
+    const response = await api.post("/auth/refresh", { refreshToken });
+    const accessToken = response?.data?.accessToken;
+    const nextRefreshToken = response?.data?.refreshToken ?? null;
+    const user = normalizeUser(response?.data?.user);
+
+    if (!accessToken || !user) {
+      throw {
+        status: 401,
+        message: "Unexpected refresh response from server.",
+        isNetworkError: false,
+      };
+    }
+
+    return { user, accessToken, refreshToken: nextRefreshToken };
   },
 
   /**
@@ -90,9 +113,12 @@ export const authAdapter = {
    * POST /api/auth/logout
    * Records server-side logout audit event; returns { serverRevoked: true } on success.
    */
-  logout: async () => {
+  logout: async (refreshToken = null) => {
     try {
-      await api.post("/auth/logout");
+      await api.post(
+        "/auth/logout",
+        refreshToken ? { refreshToken } : {}
+      );
       return { serverRevoked: true };
     } catch {
       return { serverRevoked: false };

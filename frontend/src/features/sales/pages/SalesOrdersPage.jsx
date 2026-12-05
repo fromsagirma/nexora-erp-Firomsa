@@ -44,6 +44,8 @@ import {
   getSalesOrderStatusProps,
 } from "@/features/sales/schemas/sales-order.schema";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { downloadCsvReport } from "@/lib/downloadCsv";
 import { useUiStore } from "@/store/ui.store";
 
@@ -210,32 +212,36 @@ function SalesOrdersPage() {
         actions={
           <div className="flex items-center gap-2">
             {mode !== "demo" ? (
+              <Can permission={PERMISSIONS.REPORTS_SALES_EXPORT}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    downloadCsvReport(
+                      "/reports/sales/csv",
+                      statusFilter !== "all" ? { status: statusFilter } : {},
+                      "sales-report.csv"
+                    )
+                  }
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Export CSV</span>
+                </Button>
+              </Can>
+            ) : null}
+            <Can permission={PERMISSIONS.SALES_ORDERS_CREATE}>
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  downloadCsvReport(
-                    "/reports/sales/csv",
-                    statusFilter !== "all" ? { status: statusFilter } : {},
-                    "sales-report.csv"
-                  )
-                }
+                onClick={() => {
+                  setEditingOrder(null);
+                  setFormOpen(true);
+                }}
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Export CSV</span>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>New sales order</span>
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              onClick={() => {
-                setEditingOrder(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New sales order</span>
-            </Button>
+            </Can>
           </div>
         }
       />
@@ -330,39 +336,47 @@ function SalesOrdersPage() {
                     <span>View details</span>
                   </DropdownMenuItem>
                   {row.status === "DRAFT" ? (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setEditingOrder(row);
-                        setFormOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                      <span>Edit draft</span>
-                    </DropdownMenuItem>
+                    <Can permission={PERMISSIONS.SALES_ORDERS_UPDATE}>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setEditingOrder(row);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <span>Edit draft</span>
+                      </DropdownMenuItem>
+                    </Can>
                   ) : null}
                   {row.status === "DRAFT" ? (
-                    <DropdownMenuItem
-                      onClick={() => setPendingAction({ type: "confirm", order: row })}
-                    >
-                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Confirm & Reserve</span>
-                    </DropdownMenuItem>
+                    <Can permission={PERMISSIONS.SALES_ORDERS_CONFIRM}>
+                      <DropdownMenuItem
+                        onClick={() => setPendingAction({ type: "confirm", order: row })}
+                      >
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        <span>Confirm & Reserve</span>
+                      </DropdownMenuItem>
+                    </Can>
                   ) : null}
                   {row.status === "CONFIRMED" ? (
-                    <DropdownMenuItem
-                      onClick={() => setPendingAction({ type: "fulfill", order: row })}
-                    >
-                      <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                      <span>Fulfill order</span>
-                    </DropdownMenuItem>
+                    <Can permission={PERMISSIONS.SALES_ORDERS_FULFILL}>
+                      <DropdownMenuItem
+                        onClick={() => setPendingAction({ type: "fulfill", order: row })}
+                      >
+                        <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                        <span>Fulfill order</span>
+                      </DropdownMenuItem>
+                    </Can>
                   ) : null}
                   {row.status === "DRAFT" || row.status === "CONFIRMED" ? (
-                    <DropdownMenuItem
-                      onClick={() => setPendingAction({ type: "cancel", order: row })}
-                    >
-                      <XCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Cancel order</span>
-                    </DropdownMenuItem>
+                    <Can permission={PERMISSIONS.SALES_ORDERS_CANCEL}>
+                      <DropdownMenuItem
+                        onClick={() => setPendingAction({ type: "cancel", order: row })}
+                      >
+                        <XCircle className="h-4 w-4" aria-hidden="true" />
+                        <span>Cancel order</span>
+                      </DropdownMenuItem>
+                    </Can>
                   ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>

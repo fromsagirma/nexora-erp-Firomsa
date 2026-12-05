@@ -71,6 +71,8 @@ async function applyGrants() {
     `GRANT SELECT, INSERT, UPDATE ON TABLE suppliers TO nexora_app;`,
     `GRANT SELECT, INSERT, UPDATE ON TABLE customers TO nexora_app;`,
     `GRANT SELECT, INSERT ON TABLE audit_logs TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE refresh_tokens TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE revoked_tokens TO nexora_app;`,
   ];
 
   for (const grant of grants) {
@@ -123,6 +125,7 @@ beforeAll(async () => {
   // Clean up any leftover test data from previous runs
   await cleanupPrisma.idempotencyKey.deleteMany({ where: {} });
   await cleanupPrisma.stockMovement.deleteMany({ where: {} });
+  await cleanupPrisma.stockAdjustment.deleteMany({ where: {} });
   await cleanupPrisma.stockReservation.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });
@@ -153,6 +156,7 @@ afterEach(async () => {
   // Delete in reverse order of dependencies
   await cleanupPrisma.idempotencyKey.deleteMany({ where: {} });
   await cleanupPrisma.stockMovement.deleteMany({ where: {} });
+  await cleanupPrisma.stockAdjustment.deleteMany({ where: {} });
   await cleanupPrisma.stockReservation.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });

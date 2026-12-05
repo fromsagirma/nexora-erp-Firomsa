@@ -5,6 +5,10 @@ import {
   listMovements,
   createAdjustment,
   createTransfer,
+  listAdjustmentRequests,
+  createAdjustmentRequest,
+  approveAdjustmentRequest,
+  rejectAdjustmentRequest,
   claimIdempotencyKey,
   computeRequestHash,
 } from "../services/inventory.service.js";
@@ -489,6 +493,100 @@ export async function createTransferController(req, res, next) {
       });
     }
 
+    return next(error);
+  }
+}
+
+const adjustmentRequestsQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(50).default(10),
+  status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+});
+
+export async function listAdjustmentRequestsController(req, res, next) {
+  try {
+    const parsed = adjustmentRequestsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid adjustment query parameters.",
+        errors: parsed.error.issues,
+      });
+    }
+    const data = await listAdjustmentRequests(parsed.data);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function createAdjustmentRequestController(req, res, next) {
+  try {
+    const parsed = adjustmentBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid stock adjustment request payload.",
+        errors: parsed.error.issues,
+      });
+    }
+    const data = await createAdjustmentRequest({
+      ...parsed.data,
+      actorId: req.user.id,
+    });
+    return res.status(201).json({
+      success: true,
+      message: "Stock adjustment request submitted for approval.",
+      data,
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    return next(error);
+  }
+}
+
+export async function approveAdjustmentRequestController(req, res, next) {
+  try {
+    if (!uuidPattern.test(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid adjustment ID." });
+    }
+    const data = await approveAdjustmentRequest({
+      adjustmentId: req.params.id,
+      approverId: req.user.id,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Stock adjustment approved and applied.",
+      data,
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    return next(error);
+  }
+}
+
+export async function rejectAdjustmentRequestController(req, res, next) {
+  try {
+    if (!uuidPattern.test(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid adjustment ID." });
+    }
+    const data = await rejectAdjustmentRequest({
+      adjustmentId: req.params.id,
+      approverId: req.user.id,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Stock adjustment rejected.",
+      data,
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
     return next(error);
   }
 }

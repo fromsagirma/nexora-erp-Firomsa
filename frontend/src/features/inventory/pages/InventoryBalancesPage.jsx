@@ -16,6 +16,8 @@ import { useProducts } from "@/features/catalogue/catalogue.queries";
 import { useInventoryBalances } from "@/features/inventory/inventory.queries";
 import { useWarehouses } from "@/features/warehouses/warehouses.queries";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { downloadCsvReport } from "@/lib/downloadCsv";
 import { cn } from "@/lib/utils";
 
@@ -130,21 +132,23 @@ function InventoryBalancesPage() {
         description="Read-only inventory quantities across warehouses."
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                downloadCsvReport(
-                  "/reports/stock/csv",
-                  warehouseId !== "all" ? { warehouseId } : {},
-                  "stock-report.csv"
-                )
-              }
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Export CSV</span>
-            </Button>
+            <Can permission={PERMISSIONS.REPORTS_STOCK_EXPORT}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  downloadCsvReport(
+                    "/reports/stock/csv",
+                    warehouseId !== "all" ? { warehouseId } : {},
+                    "stock-report.csv"
+                  )
+                }
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Export CSV</span>
+              </Button>
+            </Can>
             <Button
               type="button"
               variant="outline"

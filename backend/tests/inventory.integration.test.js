@@ -161,35 +161,35 @@ describe("Inventory API Integration Tests", () => {
     }
 
     // ----------------------------------------------
-    // Create Warehouse role test user
+    // Create Manager role test user (authorized for direct adjustments & transfers)
     // ----------------------------------------------
 
-    const warehouseRole = await cleanupPrisma.role.findFirst({
+    const managerRole = await cleanupPrisma.role.findFirst({
       where: {
-        name: "Warehouse",
+        name: "Manager",
       },
     });
 
-    if (!warehouseRole) {
+    if (!managerRole) {
       throw new Error(
-        "Warehouse role does not exist in the test database."
+        "Manager role does not exist in the test database."
       );
     }
 
     const user = await cleanupPrisma.user.upsert({
       where: {
-        email: "warehouse@test.com",
+        email: "manager@test.com",
       },
       update: {
-        fullName: "Test Warehouse User",
+        fullName: "Test Manager User",
         passwordHash: "hashed",
-        roleId: warehouseRole.id,
+        roleId: managerRole.id,
       },
       create: {
-        fullName: "Test Warehouse User",
-        email: "warehouse@test.com",
+        fullName: "Test Manager User",
+        email: "manager@test.com",
         passwordHash: "hashed",
-        roleId: warehouseRole.id,
+        roleId: managerRole.id,
       },
     });
 

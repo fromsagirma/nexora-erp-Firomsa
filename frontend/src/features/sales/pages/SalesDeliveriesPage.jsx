@@ -27,6 +27,8 @@ import {
   getSalesOrderStatusProps,
 } from "@/features/sales/schemas/sales-order.schema";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
 
 function SalesDeliveriesPage() {
@@ -207,14 +209,16 @@ function SalesDeliveriesPage() {
                   <span>Inspect</span>
                 </Button>
                 {row.status === "CONFIRMED" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setFulfillingOrder(row)}
-                  >
-                    <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                    <span>Fulfill</span>
-                  </Button>
+                  <Can permission={PERMISSIONS.SALES_ORDERS_FULFILL}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setFulfillingOrder(row)}
+                    >
+                      <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>Fulfill</span>
+                    </Button>
+                  </Can>
                 ) : null}
               </div>
             )}

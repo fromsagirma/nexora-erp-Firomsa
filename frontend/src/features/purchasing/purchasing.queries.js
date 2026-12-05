@@ -8,12 +8,13 @@ export const purchasingKeys = {
   receipts: (mode, params) => [...purchasingKeys.all, "receipts", mode, params],
 };
 
-export function usePurchaseOrders(mode, params) {
+export function usePurchaseOrders(mode, params, { enabled = true } = {}) {
   const isDemo = mode === "demo";
   return useQuery({
     queryKey: purchasingKeys.orders(mode, params),
     queryFn: () =>
       isDemo ? purchasingDemo.listOrders(params) : purchasingApi.listOrders(params),
+    enabled,
     placeholderData: keepPreviousData,
     select: (res) => res?.data ?? { items: [], total: 0, page: 1, pages: 1, limit: 10 },
   });

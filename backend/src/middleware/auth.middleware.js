@@ -1,6 +1,7 @@
 
 import { verifyAccessToken } from "../utils/jwt.js";
 import { prisma } from "../config/database.js";
+import { getPermissionsForRole } from "../config/permissions.js";
 
 // Allow test override of Prisma client
 let testPrismaClient = null;
@@ -70,9 +71,24 @@ export async function authenticate(req, res, next) {
     });
   }
 
-  // 5. Retrieve the employee and current role from PostgreSQL.
+  // 5. Retrieve the employee and check token revocation in PostgreSQL.
   try {
     const client = getAuthPrisma();
+
+    if (typeof decoded.jti === "string" && client.revokedToken) {
+      const revoked = await client.revokedToken.findUnique({
+        where: { jti: decoded.jti },
+        select: { id: true },
+      });
+
+      if (revoked) {
+        return res.status(401).json({
+          success: false,
+          message: "Access token has been revoked. Please log in again.",
+        });
+      }
+    }
+
     const user = await client.user.findUnique({
       where: {
         id: decoded.sub,
@@ -91,12 +107,17 @@ export async function authenticate(req, res, next) {
       });
     }
 
-    // 6. Attach safe employee information to the request.
+    // 6. Attach safe employee information and token metadata to the request.
     req.user = {
       id: user.id,
       fullName: user.fullName,
       email: user.email,
       role: user.role.name,
+      permissions: getPermissionsForRole(user.role.name),
+    };
+    req.auth = {
+      jti: decoded.jti ?? null,
+      exp: decoded.exp ?? null,
     };
 
     // 7. Allow the request to continue.

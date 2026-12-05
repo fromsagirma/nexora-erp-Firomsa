@@ -26,12 +26,12 @@ import {
   useRecentMovements,
   useWarehousesSummary,
 } from "@/features/dashboard/dashboard.queries";
+import { usePurchaseOrders } from "@/features/purchasing/purchasing.queries";
+import { useSalesOrders } from "@/features/sales/sales.queries";
 import { formatUsd } from "@/features/sales/schemas/sales-order.schema";
 import { useAuthStore } from "@/features/auth/auth.store";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-
-const MOVEMENTS_ALLOWED_ROLES = ["Admin", "Manager", "Warehouse"];
 
 function formatCurrentDate() {
   return new Intl.DateTimeFormat("en-US", {
@@ -45,20 +45,38 @@ function formatCurrentDate() {
 function DashboardPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const canViewMovements = hasRole(user, MOVEMENTS_ALLOWED_ROLES);
+  const canViewMovements = hasPermission(user, PERMISSIONS.INVENTORY_MOVEMENTS_VIEW);
+  const canViewPurchasingMetrics = hasPermission(
+    user,
+    PERMISSIONS.DASHBOARD_PURCHASING_VIEW
+  );
+  const canViewPurchasing = hasPermission(user, PERMISSIONS.PURCHASING_ORDERS_VIEW);
+  const canViewSales = hasPermission(user, PERMISSIONS.SALES_ORDERS_VIEW);
 
   const summaryQuery = useDashboardSummary();
   const productsQuery = useProductsSummary();
   const warehousesQuery = useWarehousesSummary();
   const balancesQuery = useInventoryBalancesSummary();
   const movementsQuery = useRecentMovements({ enabled: canViewMovements });
+  const purchaseOrdersQuery = usePurchaseOrders(
+    "real",
+    { page: 1, limit: 5, sort: "orderDate DESC" },
+    { enabled: canViewPurchasing }
+  );
+  const salesOrdersQuery = useSalesOrders(
+    "real",
+    { page: 1, limit: 5, sort: "orderDate DESC" },
+    { enabled: canViewSales }
+  );
 
   const isRefreshing =
     summaryQuery.isFetching ||
     productsQuery.isFetching ||
     warehousesQuery.isFetching ||
     balancesQuery.isFetching ||
-    (canViewMovements && movementsQuery.isFetching);
+    (canViewMovements && movementsQuery.isFetching) ||
+    (canViewPurchasing && purchaseOrdersQuery.isFetching) ||
+    (canViewSales && salesOrdersQuery.isFetching);
 
   const handleRefresh = () => {
     queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
@@ -67,7 +85,8 @@ function DashboardPage() {
   const summary = summaryQuery.data;
   const pendingOrdersTotal =
     summary != null
-      ? Number(summary.pendingPurchaseOrders ?? 0) + Number(summary.pendingSalesOrders ?? 0)
+      ? Number(summary.pendingSalesOrders ?? 0) +
+        (canViewPurchasingMetrics ? Number(summary.pendingPurchaseOrders ?? 0) : 0)
       : null;
 
   return (
@@ -110,8 +129,10 @@ function DashboardPage() {
           value={pendingOrdersTotal}
           subtitle={
             summary
-              ? `${summary.pendingSalesOrders} sales · ${summary.pendingPurchaseOrders} purchasing`
-              : "Open sales & purchase orders"
+              ? canViewPurchasingMetrics
+                ? `${summary.pendingSalesOrders} sales · ${summary.pendingPurchaseOrders} purchasing`
+                : `${summary.pendingSalesOrders} open sales orders`
+              : "Open orders"
           }
           isLoading={summaryQuery.isPending}
           isError={summaryQuery.isError}
@@ -163,16 +184,18 @@ function DashboardPage() {
           onRetry={balancesQuery.refetch}
         />
 
-        <SummaryCard
-          title="Suppliers"
-          icon={Truck}
-          value={summary?.suppliersCount}
-          subtitle="Active vendor accounts"
-          isLoading={summaryQuery.isPending}
-          isError={summaryQuery.isError}
-          errorMessage={formatDashboardError(summaryQuery.error)}
-          onRetry={summaryQuery.refetch}
-        />
+        {canViewPurchasingMetrics ? (
+          <SummaryCard
+            title="Suppliers"
+            icon={Truck}
+            value={summary?.suppliersCount}
+            subtitle="Active vendor accounts"
+            isLoading={summaryQuery.isPending}
+            isError={summaryQuery.isError}
+            errorMessage={formatDashboardError(summaryQuery.error)}
+            onRetry={summaryQuery.refetch}
+          />
+        ) : null}
 
         <SummaryCard
           title="Customers"
@@ -190,11 +213,18 @@ function DashboardPage() {
 
       <QuickActionsSection />
 
-      <InventoryOverviewSection balancesQuery={balancesQuery} />
+      <InventoryOverviewSection
+        balancesQuery={balancesQuery}
+        summaryQuery={summaryQuery}
+      />
 
       <RecentActivitySection
         movementsQuery={movementsQuery}
         canViewMovements={canViewMovements}
+        purchaseOrdersQuery={purchaseOrdersQuery}
+        canViewPurchasing={canViewPurchasing}
+        salesOrdersQuery={salesOrdersQuery}
+        canViewSales={canViewSales}
       />
     </div>
   );

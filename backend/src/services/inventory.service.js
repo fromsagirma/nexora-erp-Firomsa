@@ -1120,7 +1120,21 @@ export async function createAdjustment({
         select: { id: true, onHand: true, reserved: true, productId: true, warehouseId: true },
       });
 
-      // 5. Create movement record
+      // 5. Create StockAdjustment record + movement record (satisfies single-FK CHECK constraint)
+      const signedDelta = type === "ADJUSTMENT_IN" ? parsedQuantity : parsedQuantity.neg();
+      const adjustmentRecord = await tx.stockAdjustment.create({
+        data: {
+          productId,
+          warehouseId,
+          requestedById: actorId,
+          approvedById: actorId,
+          quantityDelta: signedDelta,
+          reason: notes ?? type,
+          status: "APPROVED",
+        },
+        select: { id: true },
+      });
+
       const movement = await tx.stockMovement.create({
         data: {
           productId,
@@ -1129,6 +1143,8 @@ export async function createAdjustment({
           type,
           quantity: parsedQuantity,
           sourceType: "STOCK_ADJUSTMENT",
+          sourceId: adjustmentRecord.id,
+          stockAdjustmentId: adjustmentRecord.id,
           notes: notes ?? null,
         },
         select: {
@@ -1310,7 +1326,20 @@ export async function createTransfer({
         select: { id: true, onHand: true, reserved: true, productId: true, warehouseId: true },
       });
 
-      // 5. Create TWO movement records atomically
+      // 5. Create StockAdjustment reference + TWO movement records atomically (satisfies single-FK CHECK constraint)
+      const transferAdjustment = await tx.stockAdjustment.create({
+        data: {
+          productId,
+          warehouseId: fromWarehouseId,
+          requestedById: actorId,
+          approvedById: actorId,
+          quantityDelta: new Decimal(0),
+          reason: notes ?? `Inter-warehouse transfer (${fromWarehouseId} -> ${toWarehouseId})`,
+          status: "APPROVED",
+        },
+        select: { id: true },
+      });
+
       const movementOut = await tx.stockMovement.create({
         data: {
           productId,
@@ -1319,6 +1348,8 @@ export async function createTransfer({
           type: "TRANSFER_OUT",
           quantity: parsedQuantity,
           sourceType: "STOCK_TRANSFER",
+          sourceId: transferAdjustment.id,
+          stockAdjustmentId: transferAdjustment.id,
           notes: notes ?? null,
         },
         select: {
@@ -1343,6 +1374,8 @@ export async function createTransfer({
           type: "TRANSFER_IN",
           quantity: parsedQuantity,
           sourceType: "STOCK_TRANSFER",
+          sourceId: transferAdjustment.id,
+          stockAdjustmentId: transferAdjustment.id,
           notes: notes ?? null,
         },
         select: {
@@ -1404,4 +1437,248 @@ export async function createTransfer({
   }
 
   return result;
+}
+
+function serializeAdjustmentRequest(adj) {
+  return {
+    id: adj.id,
+    productId: adj.productId,
+    product: adj.product
+      ? { id: adj.product.id, sku: adj.product.sku, name: adj.product.name }
+      : undefined,
+    warehouseId: adj.warehouseId,
+    warehouse: adj.warehouse
+      ? { id: adj.warehouse.id, name: adj.warehouse.name }
+      : undefined,
+    requestedById: adj.requestedById,
+    requestedBy: adj.requestedBy
+      ? { id: adj.requestedBy.id, fullName: adj.requestedBy.fullName }
+      : undefined,
+    approvedById: adj.approvedById ?? null,
+    approvedBy: adj.approvedBy
+      ? { id: adj.approvedBy.id, fullName: adj.approvedBy.fullName }
+      : null,
+    quantityDelta: formatDecimal3(adj.quantityDelta),
+    type: new Decimal(adj.quantityDelta).isNegative() ? "ADJUSTMENT_OUT" : "ADJUSTMENT_IN",
+    quantity: formatDecimal3(new Decimal(adj.quantityDelta).abs()),
+    reason: adj.reason,
+    status: adj.status,
+    createdAt: adj.createdAt,
+    updatedAt: adj.updatedAt,
+  };
+}
+
+/**
+ * List formal StockAdjustment records (PENDING, APPROVED, REJECTED).
+ */
+export async function listAdjustmentRequests({ page = 1, limit = 10, status } = {}) {
+  const client = getPrisma();
+  const where = {};
+  if (status) {
+    where.status = status;
+  }
+
+  const skip = (page - 1) * limit;
+  const [items, total] = await Promise.all([
+    client.stockAdjustment.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: {
+        product: { select: { id: true, sku: true, name: true } },
+        warehouse: { select: { id: true, name: true } },
+        requestedBy: { select: { id: true, fullName: true } },
+        approvedBy: { select: { id: true, fullName: true } },
+      },
+    }),
+    client.stockAdjustment.count({ where }),
+  ]);
+
+  return {
+    items: items.map(serializeAdjustmentRequest),
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+    limit,
+  };
+}
+
+/**
+ * Create a PENDING StockAdjustment request without mutating stock balances yet.
+ */
+export async function createAdjustmentRequest({
+  productId,
+  warehouseId,
+  quantity,
+  type,
+  notes,
+  actorId,
+}) {
+  const client = getPrisma();
+  const parsedQuantity = new Decimal(quantity);
+  if (parsedQuantity.isZero() || parsedQuantity.isNegative()) {
+    const err = new Error("Quantity must be positive.");
+    err.status = 400;
+    throw err;
+  }
+
+  const [product, warehouse] = await Promise.all([
+    client.product.findUnique({ where: { id: productId }, select: { id: true, isActive: true } }),
+    client.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true, isActive: true } }),
+  ]);
+
+  if (!product || !product.isActive) {
+    const err = new Error("Product not found or inactive.");
+    err.status = 404;
+    throw err;
+  }
+  if (!warehouse || !warehouse.isActive) {
+    const err = new Error("Warehouse not found or inactive.");
+    err.status = 404;
+    throw err;
+  }
+
+  const quantityDelta = type === "ADJUSTMENT_IN" ? parsedQuantity : parsedQuantity.neg();
+
+  const created = await client.stockAdjustment.create({
+    data: {
+      productId,
+      warehouseId,
+      requestedById: actorId,
+      quantityDelta,
+      reason: notes || type,
+      status: "PENDING",
+    },
+    include: {
+      product: { select: { id: true, sku: true, name: true } },
+      warehouse: { select: { id: true, name: true } },
+      requestedBy: { select: { id: true, fullName: true } },
+      approvedBy: { select: { id: true, fullName: true } },
+    },
+  });
+
+  return serializeAdjustmentRequest(created);
+}
+
+/**
+ * Approve a PENDING StockAdjustment request atomically (Manager/Admin).
+ */
+export async function approveAdjustmentRequest({ adjustmentId, approverId }) {
+  return withTransactionRetry(async (tx) => {
+    const existing = await tx.stockAdjustment.findUnique({
+      where: { id: adjustmentId },
+    });
+
+    if (!existing) {
+      const err = new Error("Stock adjustment request not found.");
+      err.status = 404;
+      throw err;
+    }
+
+    if (existing.status !== "PENDING") {
+      const err = new Error(`Stock adjustment is already ${existing.status}.`);
+      err.status = 409;
+      throw err;
+    }
+
+    if (existing.requestedById === approverId) {
+      const err = new Error("You cannot approve your own stock adjustment request.");
+      err.status = 403;
+      throw err;
+    }
+
+    const delta = new Decimal(existing.quantityDelta);
+    const type = delta.isNegative() ? "ADJUSTMENT_OUT" : "ADJUSTMENT_IN";
+    const absQty = delta.abs();
+
+    const balance = await lockBalance(tx, existing.productId, existing.warehouseId);
+    if (type === "ADJUSTMENT_OUT") {
+      verifyAvailable(balance, absQty);
+    }
+
+    const newOnHand =
+      type === "ADJUSTMENT_IN"
+        ? balance.onHand.plus(absQty)
+        : balance.onHand.minus(absQty);
+
+    await tx.stockBalance.update({
+      where: { id: balance.id },
+      data: { onHand: newOnHand },
+    });
+
+    await tx.stockMovement.create({
+      data: {
+        productId: existing.productId,
+        warehouseId: existing.warehouseId,
+        actorId: approverId,
+        type,
+        quantity: absQty,
+        sourceType: "STOCK_ADJUSTMENT",
+        sourceId: existing.id,
+        stockAdjustmentId: existing.id,
+        notes: existing.reason,
+      },
+    });
+
+    const updated = await tx.stockAdjustment.update({
+      where: { id: existing.id },
+      data: {
+        status: "APPROVED",
+        approvedById: approverId,
+      },
+      include: {
+        product: { select: { id: true, sku: true, name: true } },
+        warehouse: { select: { id: true, name: true } },
+        requestedBy: { select: { id: true, fullName: true } },
+        approvedBy: { select: { id: true, fullName: true } },
+      },
+    });
+
+    return serializeAdjustmentRequest(updated);
+  });
+}
+
+/**
+ * Reject a PENDING StockAdjustment request (Manager/Admin).
+ */
+export async function rejectAdjustmentRequest({ adjustmentId, approverId }) {
+  const client = getPrisma();
+  const existing = await client.stockAdjustment.findUnique({
+    where: { id: adjustmentId },
+  });
+
+  if (!existing) {
+    const err = new Error("Stock adjustment request not found.");
+    err.status = 404;
+    throw err;
+  }
+
+  if (existing.status !== "PENDING") {
+    const err = new Error(`Stock adjustment is already ${existing.status}.`);
+    err.status = 409;
+    throw err;
+  }
+
+  if (existing.requestedById === approverId) {
+    const err = new Error("You cannot reject your own stock adjustment request.");
+    err.status = 403;
+    throw err;
+  }
+
+  const updated = await client.stockAdjustment.update({
+    where: { id: existing.id },
+    data: {
+      status: "REJECTED",
+      approvedById: approverId,
+    },
+    include: {
+      product: { select: { id: true, sku: true, name: true } },
+      warehouse: { select: { id: true, name: true } },
+      requestedBy: { select: { id: true, fullName: true } },
+      approvedBy: { select: { id: true, fullName: true } },
+    },
+  });
+
+  return serializeAdjustmentRequest(updated);
 }

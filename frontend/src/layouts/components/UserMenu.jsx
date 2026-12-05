@@ -18,12 +18,13 @@ function UserMenu() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const status = useAuthStore((state) => state.status);
+  const refreshToken = useAuthStore((state) => state.refreshToken);
   const logoutLocal = useAuthStore((state) => state.logoutLocal);
 
   const isAuthenticated = status === AUTH_STATUS.AUTHENTICATED && Boolean(user);
 
   const handleLogout = async () => {
-    await authAdapter.logout();
+    await authAdapter.logout(refreshToken);
     logoutLocal();
     navigate("/login", { replace: true });
   };

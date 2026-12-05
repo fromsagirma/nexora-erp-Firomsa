@@ -1,14 +1,10 @@
 import { Navigate, useLocation, useNavigate } from "react-router";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { AuthBranding } from "@/features/auth/components/AuthBranding";
+import {
+  AuthBranding,
+  AuthBrandingCompact,
+} from "@/features/auth/components/AuthBranding";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { AUTH_DEFAULT_REDIRECT, AUTH_STATUS } from "@/features/auth/auth.constants";
 import { useAuthStore } from "@/features/auth/auth.store";
@@ -24,27 +20,35 @@ function LoginPage() {
   }
 
   return (
-    <Card className="shadow-md">
-      <CardHeader className="space-y-4">
-        <AuthBranding />
-        <Separator />
-        <div className="space-y-1">
-          <CardTitle className="text-xl">Sign in to your account</CardTitle>
-          <CardDescription>
-            Enter your work email and password to access Nexora ERP.
-          </CardDescription>
+    <Card className="overflow-hidden border-border/80 shadow-xl md:grid md:grid-cols-[1.08fr_1fr]">
+      <AuthBranding />
+
+      <div className="flex flex-col justify-between bg-card">
+        <div className="flex flex-1 flex-col justify-center p-6 sm:p-8 lg:p-10">
+          <div className="mx-auto w-full max-w-sm space-y-6">
+            <div className="space-y-4">
+              <AuthBrandingCompact />
+              <Separator className="md:hidden" />
+              <div className="space-y-1.5 text-center">
+                <h2 className="text-2xl font-semibold tracking-tight text-card-foreground">
+                  Sign in to your account
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Enter your work email and password to access Nexora ERP.
+                </p>
+              </div>
+            </div>
+
+            <LoginForm
+              onAuthenticated={() => navigate(redirectTo, { replace: true })}
+            />
+          </div>
         </div>
-      </CardHeader>
 
-      <CardContent>
-        <LoginForm
-          onAuthenticated={() => navigate(redirectTo, { replace: true })}
-        />
-      </CardContent>
-
-      <CardFooter className="flex-col items-start gap-1 border-t border-border bg-surface-soft/50 px-6 py-3 text-xs text-muted-foreground">
-        <p>Nexora ERP &bull; Authorized personnel only</p>
-      </CardFooter>
+        <div className="border-t border-border bg-surface-soft/50 px-6 py-3.5 text-center text-xs text-muted-foreground sm:px-8 lg:px-10">
+          <p>Nexora ERP &bull; Authorized personnel only</p>
+        </div>
+      </div>
     </Card>
   );
 }

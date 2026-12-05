@@ -1,13 +1,26 @@
 import { useEffect, useRef } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/app/queryClient";
-import { setAccessTokenProvider, setAuthErrorHandlers } from "@/lib/api";
+import {
+  setAccessTokenProvider,
+  setAuthErrorHandlers,
+  setTokenRefreshHandler,
+} from "@/lib/api";
+import { authAdapter } from "@/features/auth/auth.adapter";
 import { AUTH_STATUS } from "@/features/auth/auth.constants";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { applyThemeToDocument, useUiStore } from "@/store/ui.store";
 
-// Register in-memory Bearer token and 401/403 handlers once at startup.
+// Register in-memory Bearer token, refresh handler, and 401/403 handlers once at startup.
 setAccessTokenProvider(() => useAuthStore.getState().accessToken);
+
+setTokenRefreshHandler(async () => {
+  const { refreshToken, setAuthenticated } = useAuthStore.getState();
+  if (!refreshToken) return null;
+  const session = await authAdapter.refresh(refreshToken);
+  setAuthenticated(session);
+  return session.accessToken;
+});
 
 setAuthErrorHandlers({
   unauthorized: () => {

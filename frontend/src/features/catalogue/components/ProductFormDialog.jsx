@@ -55,7 +55,7 @@ function ProductFormDialog({ open, onOpenChange, product = null, onSuccess }) {
       name: "",
       description: "",
       unit: "piece",
-      unitPrice: "0.00",
+      unitPrice: "",
       categoryId: "",
       isActive: true,
     },
@@ -73,7 +73,7 @@ function ProductFormDialog({ open, onOpenChange, product = null, onSuccess }) {
         unitPrice:
           product?.unitPrice !== undefined && product?.unitPrice !== null
             ? String(product.unitPrice)
-            : "0.00",
+            : "",
         categoryId: product?.categoryId ?? "",
         isActive: typeof product?.isActive === "boolean" ? product.isActive : true,
       });

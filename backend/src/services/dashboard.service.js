@@ -3,7 +3,7 @@ import { getPrisma } from "./inventory.service.js";
 
 const Decimal = Prisma.Decimal;
 
-export async function getDashboardSummary() {
+export async function getDashboardSummary({ includePurchasingMetrics = true } = {}) {
   const prisma = getPrisma();
 
   const [
@@ -20,11 +20,15 @@ export async function getDashboardSummary() {
     prisma.product.count({ where: { isActive: true } }),
     prisma.category.count(),
     prisma.warehouse.count({ where: { isActive: true } }),
-    prisma.supplier.count({ where: { isActive: true } }),
+    includePurchasingMetrics
+      ? prisma.supplier.count({ where: { isActive: true } })
+      : Promise.resolve(null),
     prisma.customer.count({ where: { isActive: true } }),
-    prisma.purchaseOrder.count({
-      where: { status: { in: ["ORDERED", "PARTIALLY_RECEIVED"] } },
-    }),
+    includePurchasingMetrics
+      ? prisma.purchaseOrder.count({
+          where: { status: { in: ["ORDERED", "PARTIALLY_RECEIVED"] } },
+        })
+      : Promise.resolve(null),
     prisma.salesOrder.count({
       where: { status: { in: ["DRAFT", "CONFIRMED"] } },
     }),
@@ -38,7 +42,8 @@ export async function getDashboardSummary() {
       select: {
         onHand: true,
         reserved: true,
-        product: { select: { reorderLevel: true } },
+        product: { select: { id: true, sku: true, name: true, reorderLevel: true } },
+        warehouse: { select: { id: true, name: true } },
       },
     }),
   ]);
@@ -55,10 +60,27 @@ export async function getDashboardSummary() {
     byDayMap.set(day, prev);
   }
 
-  const lowStockCount = stockBalances.filter((b) => {
-    const available = b.onHand.minus(b.reserved);
-    return available.lte(b.product.reorderLevel);
-  }).length;
+  const lowStockMatches = stockBalances
+    .map((b) => {
+      const available = b.onHand.minus(b.reserved);
+      return {
+        productId: b.product.id,
+        productSku: b.product.sku,
+        productName: b.product.name,
+        warehouseId: b.warehouse.id,
+        warehouseName: b.warehouse.name,
+        available,
+        reorderLevel: b.product.reorderLevel,
+      };
+    })
+    .filter((item) => item.available.lte(item.reorderLevel))
+    .sort((a, b) => a.available.comparedTo(b.available));
+
+  const lowStockCount = lowStockMatches.length;
+  const lowStockItems = lowStockMatches.slice(0, 5).map((item) => ({
+    ...item,
+    available: item.available.toFixed(3),
+  }));
 
   const salesSeries = Array.from(byDayMap.values()).map((entry) => ({
     date: entry.date,
@@ -70,11 +92,13 @@ export async function getDashboardSummary() {
     productsCount,
     categoriesCount,
     warehousesCount,
-    suppliersCount,
+    ...(includePurchasingMetrics
+      ? { suppliersCount, pendingPurchaseOrders }
+      : {}),
     customersCount,
-    pendingPurchaseOrders,
     pendingSalesOrders,
     lowStockCount,
+    lowStockItems,
     salesTotal: salesTotal.toFixed(2),
     salesSeries,
   };

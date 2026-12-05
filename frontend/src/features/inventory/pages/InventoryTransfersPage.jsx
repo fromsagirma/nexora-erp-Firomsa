@@ -39,10 +39,8 @@ import {
   validateTransferBalance,
 } from "@/features/inventory/schemas/transfer.schema";
 import { useAuthStore } from "@/features/auth/auth.store";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
-
-const ALLOWED_ROLES = ["Admin", "Manager", "Warehouse"];
 
 function formatDateTime(iso) {
   if (!iso) return "—";
@@ -60,7 +58,7 @@ function InventoryTransfersPage() {
   const mode = useUiStore((state) => state.workflowMode);
   const setMode = useUiStore((state) => state.setWorkflowMode);
   const isDemo = mode === "demo";
-  const canAccess = isDemo || hasRole(user, ALLOWED_ROLES);
+  const canAccess = isDemo || hasPermission(user, PERMISSIONS.INVENTORY_TRANSFERS_CREATE);
 
   const [directionFilter, setDirectionFilter] = useState("TRANSFER_OUT");
   const [page, setPage] = useState(1);

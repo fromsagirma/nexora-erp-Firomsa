@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/card";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { LoadingState } from "@/components/shared/LoadingState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDashboardError } from "@/features/dashboard/dashboard.queries";
 
@@ -54,8 +56,10 @@ const BALANCE_COLUMNS = [
   },
 ];
 
-function InventoryOverviewSection({ balancesQuery }) {
+function InventoryOverviewSection({ balancesQuery, summaryQuery }) {
   const { data, isPending, isError, error, refetch } = balancesQuery;
+  const lowStockItems = summaryQuery?.data?.lowStockItems ?? [];
+  const lowStockCount = summaryQuery?.data?.lowStockCount ?? 0;
 
   return (
     <section aria-labelledby="inventory-overview-heading" className="grid gap-4 lg:grid-cols-3">
@@ -91,18 +95,51 @@ function InventoryOverviewSection({ balancesQuery }) {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle>Low-Stock Alerts</CardTitle>
-            <StatusBadge status="neutral" label="Not connected" />
+            <StatusBadge
+              variant={lowStockCount > 0 ? "warning" : "success"}
+              label={lowStockCount > 0 ? `${lowStockCount} alert${lowStockCount === 1 ? "" : "s"}` : "Healthy"}
+            />
           </div>
           <CardDescription>
-            Products below reorder threshold.
+            Products at or below reorder threshold.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <EmptyState
-            icon={AlertTriangle}
-            title="Low-stock reporting unavailable"
-            description="Backend reorder thresholds and low-stock summary endpoints are not yet implemented."
-          />
+          {summaryQuery?.isPending ? (
+            <LoadingState variant="table" rows={3} label="Loading low-stock alerts..." />
+          ) : summaryQuery?.isError ? (
+            <ErrorState
+              title="Unable to load low-stock alerts"
+              message={formatDashboardError(summaryQuery.error)}
+              onRetry={summaryQuery.refetch}
+            />
+          ) : lowStockItems.length === 0 ? (
+            <EmptyState
+              icon={AlertTriangle}
+              title="No low-stock alerts"
+              description="All active stocked items are above their reorder thresholds."
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {lowStockItems.map((item) => (
+                <li
+                  key={`${item.productId}-${item.warehouseId}`}
+                  className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-soft px-3 py-2 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{item.productName}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {item.productSku} · {item.warehouseName}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="font-semibold text-warning">{item.available}</p>
+                    <p className="text-xs text-muted-foreground">Min {item.reorderLevel}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </section>

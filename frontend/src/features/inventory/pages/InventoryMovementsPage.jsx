@@ -25,10 +25,8 @@ import { useProducts } from "@/features/catalogue/catalogue.queries";
 import { useInventoryMovements } from "@/features/inventory/inventory.queries";
 import { useWarehouses } from "@/features/warehouses/warehouses.queries";
 import { useAuthStore } from "@/features/auth/auth.store";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-
-const ALLOWED_ROLES = ["Admin", "Manager", "Warehouse"];
 
 const MOVEMENT_TYPES = [
   "RECEIPT",
@@ -65,7 +63,7 @@ function formatDateTime(iso) {
 
 function InventoryMovementsPage() {
   const user = useAuthStore((state) => state.user);
-  const canView = hasRole(user, ALLOWED_ROLES);
+  const canView = hasPermission(user, PERMISSIONS.INVENTORY_MOVEMENTS_VIEW);
 
   const [warehouseId, setWarehouseId] = useState("all");
   const [productId, setProductId] = useState("all");

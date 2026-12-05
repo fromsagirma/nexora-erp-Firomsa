@@ -1,4 +1,5 @@
 
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
@@ -30,11 +31,25 @@ export function generateAccessToken(userId) {
     {
       algorithm: "HS256",
       subject: userId,
+      jwtid: randomUUID(),
       expiresIn: JWT_EXPIRES_IN,
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
     }
   );
+}
+
+const REFRESH_TTL_DAYS = Number(process.env.JWT_REFRESH_DAYS || 7);
+
+export function hashRefreshToken(token) {
+  return createHash("sha256").update(String(token)).digest("hex");
+}
+
+export function generateRefreshToken() {
+  const token = randomBytes(48).toString("hex");
+  const tokenHash = hashRefreshToken(token);
+  const expiresAt = new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
+  return { token, tokenHash, expiresAt };
 }
 
 /**

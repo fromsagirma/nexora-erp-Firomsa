@@ -97,6 +97,8 @@ model User {
   createdSalesOrders  SalesOrder[] @relation("SalesOrderCreatedBy")
   requestedStockAdjustments StockAdjustment[] @relation("AdjustmentRequested")
   approvedStockAdjustments StockAdjustment[] @relation("AdjustmentApproved")
+  refreshTokens            RefreshToken[]
+  revokedTokens            RevokedToken[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -517,4 +519,37 @@ model IdempotencyKey {
   @@unique([actorId, operation, key])
   @@index([createdAt])
   @@map("idempotency_keys")
+}
+
+// ============================================================
+// AUTHENTICATION TOKENS & REVOCATION
+// ============================================================
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(128)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model RevokedToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  jti       String   @unique @db.VarChar(64)
+  userId    String   @db.Uuid
+  expiresAt DateTime
+  revokedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("revoked_tokens")
 }

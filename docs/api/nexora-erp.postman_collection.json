@@ -1,0 +1,313 @@
+{
+  "info": {
+    "name": "Nexora ERP REST API",
+    "description": "Postman collection for Nexora ERP MVP (Inventory, Sales, Purchasing, and Administration).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@nexora.local\",\n  \"password\": \"ChangeMe123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Current User (/auth/me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users (Admin)",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"New Employee\",\n  \"email\": \"employee@nexora.local\",\n  \"password\": \"StrongPass123!\",\n  \"role\": \"SALES\"\n}"
+            },
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Updated Name\",\n  \"role\": \"MANAGER\"\n}"
+            },
+            "url": "{{baseUrl}}/users/:id"
+          }
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            },
+            "url": "{{baseUrl}}/users/:id/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalogue & Warehouses",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": { "method": "GET", "url": "{{baseUrl}}/categories?page=1&limit=10" }
+        },
+        {
+          "name": "Create Category",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Hardware\"\n}" },
+            "url": "{{baseUrl}}/categories"
+          }
+        },
+        {
+          "name": "List Products",
+          "request": { "method": "GET", "url": "{{baseUrl}}/products?page=1&limit=10" }
+        },
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"NX-1001\",\n  \"name\": \"Industrial Scanner\",\n  \"categoryId\": \"\",\n  \"unitPrice\": \"250.00\"\n}"
+            },
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "List Warehouses",
+          "request": { "method": "GET", "url": "{{baseUrl}}/warehouses?page=1&limit=10" }
+        },
+        {
+          "name": "Create Warehouse",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Main Warehouse\",\n  \"location\": \"Building A\"\n}" },
+            "url": "{{baseUrl}}/warehouses"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory",
+      "item": [
+        {
+          "name": "List Stock Balances",
+          "request": { "method": "GET", "url": "{{baseUrl}}/inventory/balances?page=1&limit=10" }
+        },
+        {
+          "name": "List Stock Movements",
+          "request": { "method": "GET", "url": "{{baseUrl}}/inventory/movements?page=1&limit=10" }
+        },
+        {
+          "name": "Create Stock Adjustment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"\",\n  \"warehouseId\": \"\",\n  \"quantityDelta\": \"5.000\",\n  \"reason\": \"Cycle count correction\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/adjustments"
+          }
+        },
+        {
+          "name": "Create Warehouse Transfer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"\",\n  \"fromWarehouseId\": \"\",\n  \"toWarehouseId\": \"\",\n  \"quantity\": \"2.000\"\n}"
+            },
+            "url": "{{baseUrl}}/inventory/transfers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suppliers & Purchasing",
+      "item": [
+        {
+          "name": "List Suppliers",
+          "request": { "method": "GET", "url": "{{baseUrl}}/suppliers?page=1&limit=10" }
+        },
+        {
+          "name": "List Purchase Orders",
+          "request": { "method": "GET", "url": "{{baseUrl}}/purchasing/orders?page=1&limit=10" }
+        },
+        {
+          "name": "Create Purchase Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": \"\",\n  \"items\": [{ \"productId\": \"\", \"quantity\": \"10.000\", \"unitCost\": \"100.00\" }]\n}"
+            },
+            "url": "{{baseUrl}}/purchasing/orders"
+          }
+        },
+        {
+          "name": "Create Goods Receipt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purchaseOrderId\": \"\",\n  \"warehouseId\": \"\",\n  \"items\": [{ \"purchaseOrderItemId\": \"\", \"quantityReceived\": \"10.000\" }]\n}"
+            },
+            "url": "{{baseUrl}}/purchasing/receipts"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers & Sales",
+      "item": [
+        {
+          "name": "List Customers",
+          "request": { "method": "GET", "url": "{{baseUrl}}/customers?page=1&limit=10" }
+        },
+        {
+          "name": "List Sales Orders",
+          "request": { "method": "GET", "url": "{{baseUrl}}/sales/orders?page=1&limit=10" }
+        },
+        {
+          "name": "Create Draft Sales Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"\",\n  \"items\": [{ \"productId\": \"\", \"warehouseId\": \"\", \"quantity\": \"2.000\", \"unitPrice\": \"250.00\" }]\n}"
+            },
+            "url": "{{baseUrl}}/sales/orders"
+          }
+        },
+        {
+          "name": "Confirm Sales Order",
+          "request": { "method": "POST", "url": "{{baseUrl}}/sales/orders/:id/confirm" }
+        },
+        {
+          "name": "Cancel Sales Order",
+          "request": { "method": "POST", "url": "{{baseUrl}}/sales/orders/:id/cancel" }
+        },
+        {
+          "name": "Fulfill Sales Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-Idempotency-Key", "value": "{{$guid}}" }],
+            "url": "{{baseUrl}}/sales/orders/:id/fulfill"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit & Reports",
+      "item": [
+        {
+          "name": "List Audit Logs",
+          "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs?page=1&limit=20" }
+        },
+        {
+          "name": "Export Sales CSV",
+          "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/csv" }
+        },
+        {
+          "name": "Export Stock CSV",
+          "request": { "method": "GET", "url": "{{baseUrl}}/reports/stock/csv" }
+        }
+      ]
+    }
+  ]
+}

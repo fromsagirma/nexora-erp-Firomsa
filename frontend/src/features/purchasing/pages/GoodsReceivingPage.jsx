@@ -44,6 +44,8 @@ import {
   receivingSchema,
   validateReceivingQuantities,
 } from "@/features/purchasing/schemas/receiving.schema";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
 
 function GoodsReceivingPage() {
@@ -58,7 +60,7 @@ function GoodsReceivingPage() {
   const [feedback, setFeedback] = useState(null);
 
   const ordersQuery = usePurchaseOrders(mode, { page: 1, limit: 50 });
-  const warehousesQuery = useWorkflowWarehouses(mode, { enabled: isDemo });
+  const warehousesQuery = useWorkflowWarehouses(mode);
   const receiptsQuery = usePurchaseReceipts(mode, { page, limit });
   const receiveMutation = useCreatePurchaseReceipt(mode);
 
@@ -69,7 +71,10 @@ function GoodsReceivingPage() {
       ),
     [ordersQuery.data]
   );
-  const warehouses = warehousesQuery.data ?? [];
+  const warehouses = useMemo(
+    () => (warehousesQuery.data ?? []).filter((w) => w.isActive !== false),
+    [warehousesQuery.data]
+  );
 
   const {
     register,
@@ -125,9 +130,13 @@ function GoodsReceivingPage() {
       0
     );
 
+    const poRef =
+      selectedOrder.orderNumber ||
+      `PO-${selectedOrder.id.slice(0, 8).toUpperCase()}`;
+
     setReviewPayload({
       ...values,
-      orderNumber: selectedOrder.orderNumber,
+      orderNumber: poRef,
       warehouseName: warehouse?.name ?? values.warehouseId,
       totalToReceive: totalToReceive.toFixed(3),
     });
@@ -151,9 +160,13 @@ function GoodsReceivingPage() {
         items: [],
       });
       setFeedback({
-        variant: "info",
-        title: "Simulated receipt recorded",
-        message: response?.message || "Goods receipt simulated.",
+        variant: isDemo ? "info" : "success",
+        title: isDemo ? "Simulated receipt recorded" : "Goods receipt recorded",
+        message:
+          response?.message ||
+          (isDemo
+            ? "Goods receipt simulated."
+            : "Goods receipt recorded and stock balances updated."),
       });
     } catch (error) {
       setReviewPayload(null);
@@ -184,7 +197,10 @@ function GoodsReceivingPage() {
       cell: (row) => (
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs font-medium text-foreground">
-            {row.orderNumber || row.purchaseOrderId?.slice(0, 8).toUpperCase()}
+            {row.orderNumber ||
+              (row.purchaseOrderId
+                ? `PO-${row.purchaseOrderId.slice(0, 8).toUpperCase()}`
+                : "—")}
           </span>
           {row.isSimulated ? (
             <Badge variant="outline" className="text-[10px]">
@@ -208,7 +224,16 @@ function GoodsReceivingPage() {
       header: "Qty Received",
       align: "right",
       cellClassName: "tabular-nums font-medium",
-      accessorKey: "totalQuantityReceived",
+      cell: (row) => {
+        if (row.totalQuantityReceived != null) {
+          return row.totalQuantityReceived;
+        }
+        const sum = (row.items ?? []).reduce(
+          (acc, item) => acc + Number(item.quantityReceived || 0),
+          0
+        );
+        return sum.toFixed(3);
+      },
     },
     {
       id: "status",
@@ -281,14 +306,51 @@ function GoodsReceivingPage() {
                               aria-invalid={ariaInvalid}
                               aria-describedby={ariaDescribedBy}
                             >
-                              <SelectValue placeholder="Select open purchase order" />
+                              <SelectValue
+                                placeholder={
+                                  ordersQuery.isPending
+                                    ? "Loading eligible purchase orders..."
+                                    : "Select open purchase order"
+                                }
+                              />
                             </SelectTrigger>
                             <SelectContent>
-                              {receivableOrders.map((po) => (
-                                <SelectItem key={po.id} value={po.id}>
-                                  {po.orderNumber} — {po.supplierName}
-                                </SelectItem>
-                              ))}
+                              {ordersQuery.isPending ? (
+                                <div className="px-3 py-2 text-xs text-muted-foreground">
+                                  Loading eligible purchase orders...
+                                </div>
+                              ) : ordersQuery.isError ? (
+                                <div className="space-y-1.5 px-3 py-2 text-xs text-destructive">
+                                  <p>Could not load purchase orders.</p>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => ordersQuery.refetch()}
+                                  >
+                                    Retry
+                                  </Button>
+                                </div>
+                              ) : receivableOrders.length === 0 ? (
+                                <div className="px-3 py-2 text-xs text-muted-foreground">
+                                  No purchase orders are currently available for receiving.
+                                </div>
+                              ) : (
+                                receivableOrders.map((po) => {
+                                  const poCode =
+                                    po.orderNumber ||
+                                    `PO-${po.id.slice(0, 8).toUpperCase()}`;
+                                  const supplierLabel =
+                                    po.supplierName ||
+                                    po.supplier?.name ||
+                                    "Unknown Supplier";
+                                  return (
+                                    <SelectItem key={po.id} value={po.id}>
+                                      {poCode} — {supplierLabel} — {po.status}
+                                    </SelectItem>
+                                  );
+                                })
+                              )}
                             </SelectContent>
                           </Select>
                         )}
@@ -312,14 +374,42 @@ function GoodsReceivingPage() {
                               aria-invalid={ariaInvalid}
                               aria-describedby={ariaDescribedBy}
                             >
-                              <SelectValue placeholder="Select destination warehouse" />
+                              <SelectValue
+                                placeholder={
+                                  warehousesQuery.isPending
+                                    ? "Loading active warehouses..."
+                                    : "Select destination warehouse"
+                                }
+                              />
                             </SelectTrigger>
                             <SelectContent>
-                              {warehouses.map((w) => (
-                                <SelectItem key={w.id} value={w.id}>
-                                  {w.name}
-                                </SelectItem>
-                              ))}
+                              {warehousesQuery.isPending ? (
+                                <div className="px-3 py-2 text-xs text-muted-foreground">
+                                  Loading active warehouses...
+                                </div>
+                              ) : warehousesQuery.isError ? (
+                                <div className="space-y-1.5 px-3 py-2 text-xs text-destructive">
+                                  <p>Could not load warehouses.</p>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => warehousesQuery.refetch()}
+                                  >
+                                    Retry
+                                  </Button>
+                                </div>
+                              ) : warehouses.length === 0 ? (
+                                <div className="px-3 py-2 text-xs text-muted-foreground">
+                                  No active warehouses are available. Create or activate a warehouse first.
+                                </div>
+                              ) : (
+                                warehouses.map((w) => (
+                                  <SelectItem key={w.id} value={w.id}>
+                                    {w.location ? `${w.name} (${w.location})` : w.name}
+                                  </SelectItem>
+                                ))
+                              )}
                             </SelectContent>
                           </Select>
                         )}
@@ -343,15 +433,21 @@ function GoodsReceivingPage() {
                         </TableHeader>
                         <TableBody>
                           {selectedOrder.items.map((item, idx) => {
+                            const productName =
+                              item.product?.name || item.productName || "—";
+                            const productSku =
+                              item.product?.sku || item.productSku || "—";
+                            const productUnit =
+                              item.product?.unit || item.unit || "unit";
                             const ordered = Number(item.quantityOrdered);
                             const prevReceived = Number(item.quantityReceived || 0);
                             const remaining = Math.max(0, ordered - prevReceived);
                             return (
                               <TableRow key={item.id}>
                                 <TableCell>
-                                  <p className="font-medium text-foreground">{item.productName}</p>
+                                  <p className="font-medium text-foreground">{productName}</p>
                                   <p className="font-mono text-xs text-muted-foreground">
-                                    {item.productSku}
+                                    {productSku} &middot; {productUnit}
                                   </p>
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
@@ -368,7 +464,7 @@ function GoodsReceivingPage() {
                                     inputMode="decimal"
                                     placeholder="0.000"
                                     disabled={remaining <= 0}
-                                    aria-label={`Receive quantity for ${item.productName}`}
+                                    aria-label={`Receive quantity for ${productName}`}
                                     aria-invalid={Boolean(lineErrors[idx])}
                                     {...register(`items.${idx}.quantityReceived`)}
                                   />
@@ -399,9 +495,22 @@ function GoodsReceivingPage() {
                     </FormField>
 
                     <div className="flex justify-end">
-                      <Button type="submit" disabled={receiveMutation.isPending}>
-                        Review Receipt
-                      </Button>
+                      <Can permission={PERMISSIONS.PURCHASING_RECEIPTS_CREATE}>
+                        <Button
+                          type="submit"
+                          disabled={
+                            receiveMutation.isPending ||
+                            selectedOrder.items.every(
+                              (item) =>
+                                Number(item.quantityOrdered) -
+                                  Number(item.quantityReceived || 0) <=
+                                0
+                            )
+                          }
+                        >
+                          Review Receipt
+                        </Button>
+                      </Can>
                     </div>
                   </div>
                 ) : null}

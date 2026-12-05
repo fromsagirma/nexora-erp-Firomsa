@@ -29,7 +29,11 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { WorkflowModeBanner } from "@/features/inventory/components/WorkflowModeBanner";
 import {
   useAdjustmentHistory,
+  useAdjustmentRequests,
+  useApproveAdjustmentRequest,
   useCreateAdjustment,
+  useCreateAdjustmentRequest,
+  useRejectAdjustmentRequest,
   useWorkflowBalances,
   useWorkflowProducts,
   useWorkflowWarehouses,
@@ -39,10 +43,8 @@ import {
   validateAdjustmentBalance,
 } from "@/features/inventory/schemas/adjustment.schema";
 import { useAuthStore } from "@/features/auth/auth.store";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
-
-const ALLOWED_ROLES = ["Admin", "Manager", "Warehouse"];
 
 function formatDateTime(iso) {
   if (!iso) return "—";
@@ -60,11 +62,15 @@ function InventoryAdjustmentsPage() {
   const mode = useUiStore((state) => state.workflowMode);
   const setMode = useUiStore((state) => state.setWorkflowMode);
   const isDemo = mode === "demo";
-  const canAccess = isDemo || hasRole(user, ALLOWED_ROLES);
+  const canAccess = isDemo || hasPermission(user, PERMISSIONS.INVENTORY_ADJUSTMENTS_VIEW);
+  const canSubmitRequest = isDemo || hasPermission(user, PERMISSIONS.INVENTORY_ADJUSTMENTS_CREATE);
+  const canDirectAdjust = isDemo || hasPermission(user, PERMISSIONS.INVENTORY_ADJUSTMENTS_DIRECT);
+  const canApprove = !isDemo && hasPermission(user, PERMISSIONS.INVENTORY_ADJUSTMENTS_APPROVE);
 
   const [typeFilter, setTypeFilter] = useState("ADJUSTMENT_IN");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+  const [requestPage, setRequestPage] = useState(1);
   const [reviewPayload, setReviewPayload] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
@@ -76,8 +82,15 @@ function InventoryAdjustmentsPage() {
     { page, limit, ...(isDemo ? {} : { type: typeFilter }) },
     { enabled: canAccess }
   );
+  const requestsQuery = useAdjustmentRequests(
+    { page: requestPage, limit: 10 },
+    { enabled: canAccess && !isDemo }
+  );
 
   const createMutation = useCreateAdjustment(mode);
+  const createRequestMutation = useCreateAdjustmentRequest();
+  const approveMutation = useApproveAdjustmentRequest();
+  const rejectMutation = useRejectAdjustmentRequest();
 
   const products = productsQuery.data ?? [];
   const warehouses = warehousesQuery.data ?? [];
@@ -412,10 +425,51 @@ function InventoryAdjustmentsPage() {
                     />
                   </FormField>
 
-                  <div className="flex justify-end pt-2">
-                    <Button type="submit" disabled={createMutation.isPending}>
-                      Review Adjustment
-                    </Button>
+                  <div className="flex flex-wrap justify-end gap-2 pt-2">
+                    {!isDemo && canSubmitRequest ? (
+                      <Button
+                        type="button"
+                        variant={canDirectAdjust ? "outline" : "default"}
+                        disabled={createRequestMutation.isPending || createMutation.isPending}
+                        onClick={handleSubmit(async (values) => {
+                          setFeedback(null);
+                          try {
+                            await createRequestMutation.mutateAsync({
+                              productId: values.productId,
+                              warehouseId: values.warehouseId,
+                              type: values.type,
+                              quantity: values.quantity.trim(),
+                              notes: values.notes.trim(),
+                            });
+                            reset({
+                              productId: values.productId,
+                              warehouseId: values.warehouseId,
+                              type: values.type,
+                              quantity: "",
+                              notes: "",
+                            });
+                            setFeedback({
+                              variant: "info",
+                              title: "Submitted for approval",
+                              message: "Stock adjustment request is now PENDING manager approval.",
+                            });
+                          } catch (err) {
+                            setFeedback({
+                              variant: "destructive",
+                              title: "Request failed",
+                              message: err?.message || "Unable to submit adjustment request.",
+                            });
+                          }
+                        })}
+                      >
+                        Submit for Approval
+                      </Button>
+                    ) : null}
+                    {canDirectAdjust ? (
+                      <Button type="submit" disabled={createMutation.isPending}>
+                        Review Adjustment
+                      </Button>
+                    ) : null}
                   </div>
                 </form>
               </CardContent>
@@ -510,6 +564,137 @@ function InventoryAdjustmentsPage() {
               }}
             />
           </section>
+
+          {!isDemo ? (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                Adjustment Approval Queue
+              </h2>
+              <DataTable
+                columns={[
+                  {
+                    key: "product",
+                    header: "Product",
+                    cell: (row) => (
+                      <div>
+                        <p className="font-medium text-foreground">{row.product?.name ?? "—"}</p>
+                        <p className="text-xs text-muted-foreground">{row.product?.sku ?? ""}</p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "warehouse",
+                    header: "Warehouse",
+                    cell: (row) => row.warehouse?.name ?? "—",
+                  },
+                  {
+                    key: "type",
+                    header: "Type / Qty",
+                    cell: (row) => (
+                      <div className="flex items-center gap-2">
+                        <Badge variant={row.type === "ADJUSTMENT_IN" ? "success" : "destructive"}>
+                          {row.type}
+                        </Badge>
+                        <span className="tabular-nums font-medium">{row.quantity}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "reason",
+                    header: "Reason",
+                    cell: (row) => row.reason || "—",
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    cell: (row) => (
+                      <StatusBadge
+                        variant={
+                          row.status === "APPROVED"
+                            ? "success"
+                            : row.status === "REJECTED"
+                              ? "destructive"
+                              : "warning"
+                        }
+                        label={row.status}
+                      />
+                    ),
+                  },
+                  {
+                    key: "actions",
+                    header: "Actions",
+                    cell: (row) =>
+                      row.status === "PENDING" && canApprove ? (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            disabled={approveMutation.isPending || rejectMutation.isPending}
+                            onClick={async () => {
+                              try {
+                                await approveMutation.mutateAsync(row.id);
+                                setFeedback({
+                                  variant: "success",
+                                  title: "Adjustment approved",
+                                  message: "Stock balance updated and movement recorded.",
+                                });
+                              } catch (err) {
+                                setFeedback({
+                                  variant: "destructive",
+                                  title: "Approval failed",
+                                  message: err?.message || "Unable to approve adjustment.",
+                                });
+                              }
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={approveMutation.isPending || rejectMutation.isPending}
+                            onClick={async () => {
+                              try {
+                                await rejectMutation.mutateAsync(row.id);
+                                setFeedback({
+                                  variant: "info",
+                                  title: "Adjustment rejected",
+                                  message: "Adjustment request marked as REJECTED.",
+                                });
+                              } catch (err) {
+                                setFeedback({
+                                  variant: "destructive",
+                                  title: "Rejection failed",
+                                  message: err?.message || "Unable to reject adjustment.",
+                                });
+                              }
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {row.approvedBy?.fullName || "—"}
+                        </span>
+                      ),
+                  },
+                ]}
+                data={requestsQuery.data?.items ?? []}
+                isLoading={requestsQuery.isPending}
+                error={requestsQuery.isError ? requestsQuery.error?.message : null}
+                onRetry={requestsQuery.refetch}
+                emptyTitle="No approval requests"
+                emptyDescription="Submitted adjustment requests awaiting or completing approval will appear here."
+                pagination={{
+                  page: requestsQuery.data?.page ?? requestPage,
+                  pageSize: requestsQuery.data?.limit ?? 10,
+                  totalItems: requestsQuery.data?.total ?? 0,
+                  totalPages: requestsQuery.data?.pages ?? 1,
+                  onPageChange: setRequestPage,
+                }}
+              />
+            </section>
+          ) : null}
 
           <ConfirmDialog
             open={Boolean(reviewPayload)}

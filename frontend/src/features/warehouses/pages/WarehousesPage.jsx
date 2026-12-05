@@ -32,9 +32,7 @@ import { WarehouseFormDialog } from "@/features/warehouses/components/WarehouseF
 import { useWarehouses } from "@/features/warehouses/warehouses.queries";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { useDebounce } from "@/hooks/useDebounce";
-import { hasRole } from "@/lib/permissions";
-
-const ADMIN_ROLES = ["Admin"];
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -47,7 +45,7 @@ function formatDate(iso) {
 
 function WarehousesPage() {
   const user = useAuthStore((state) => state.user);
-  const canManage = hasRole(user, ADMIN_ROLES);
+  const canManage = hasPermission(user, PERMISSIONS.WAREHOUSES_MANAGE);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

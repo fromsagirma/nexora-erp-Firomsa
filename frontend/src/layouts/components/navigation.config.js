@@ -15,6 +15,7 @@ import {
   Users,
   Warehouse,
 } from "lucide-react";
+import { PERMISSIONS } from "@/lib/permissions";
 
 export const NAVIGATION_ITEMS = [
   {
@@ -22,6 +23,7 @@ export const NAVIGATION_ITEMS = [
     label: "Dashboard",
     to: "/",
     icon: LayoutDashboard,
+    permission: PERMISSIONS.DASHBOARD_VIEW,
   },
   {
     id: "catalogue",
@@ -33,12 +35,14 @@ export const NAVIGATION_ITEMS = [
         label: "Categories",
         to: "/catalogue/categories",
         icon: Tags,
+        permission: PERMISSIONS.CATALOGUE_VIEW,
       },
       {
         id: "products",
         label: "Products",
         to: "/catalogue/products",
         icon: Boxes,
+        permission: PERMISSIONS.CATALOGUE_VIEW,
       },
     ],
   },
@@ -47,6 +51,7 @@ export const NAVIGATION_ITEMS = [
     label: "Warehouses",
     to: "/warehouses",
     icon: Warehouse,
+    permission: PERMISSIONS.WAREHOUSES_VIEW,
   },
   {
     id: "inventory",
@@ -58,24 +63,28 @@ export const NAVIGATION_ITEMS = [
         label: "Balances",
         to: "/inventory/balances",
         icon: Scale,
+        permission: PERMISSIONS.INVENTORY_BALANCES_VIEW,
       },
       {
         id: "inventory-movements",
         label: "Movements",
         to: "/inventory/movements",
         icon: ArrowLeftRight,
+        permission: PERMISSIONS.INVENTORY_MOVEMENTS_VIEW,
       },
       {
         id: "inventory-adjustments",
         label: "Adjustments",
         to: "/inventory/adjustments",
         icon: SlidersHorizontal,
+        permission: PERMISSIONS.INVENTORY_ADJUSTMENTS_VIEW,
       },
       {
         id: "inventory-transfers",
         label: "Transfers",
         to: "/inventory/transfers",
         icon: Truck,
+        permission: PERMISSIONS.INVENTORY_TRANSFERS_CREATE,
       },
     ],
   },
@@ -84,6 +93,7 @@ export const NAVIGATION_ITEMS = [
     label: "Suppliers",
     to: "/suppliers",
     icon: Truck,
+    permission: PERMISSIONS.SUPPLIERS_VIEW,
   },
   {
     id: "purchasing",
@@ -95,12 +105,14 @@ export const NAVIGATION_ITEMS = [
         label: "Purchase Orders",
         to: "/purchasing/orders",
         icon: ClipboardList,
+        permission: PERMISSIONS.PURCHASING_ORDERS_VIEW,
       },
       {
         id: "purchasing-receiving",
         label: "Goods Receiving",
         to: "/purchasing/receiving",
         icon: PackageCheck,
+        permission: PERMISSIONS.PURCHASING_RECEIPTS_VIEW,
       },
     ],
   },
@@ -109,6 +121,7 @@ export const NAVIGATION_ITEMS = [
     label: "Customers",
     to: "/customers",
     icon: Building2,
+    permission: PERMISSIONS.CUSTOMERS_VIEW,
   },
   {
     id: "sales",
@@ -120,12 +133,14 @@ export const NAVIGATION_ITEMS = [
         label: "Sales Orders",
         to: "/sales/orders",
         icon: ClipboardList,
+        permission: PERMISSIONS.SALES_ORDERS_VIEW,
       },
       {
         id: "sales-deliveries",
         label: "Order Fulfillment",
         to: "/sales/deliveries",
         icon: PackageCheck,
+        permission: PERMISSIONS.SALES_ORDERS_FULFILL,
       },
     ],
   },
@@ -134,14 +149,14 @@ export const NAVIGATION_ITEMS = [
     label: "Audit Logs",
     to: "/audit-logs",
     icon: ShieldCheck,
-    roles: ["Admin", "Manager"],
+    permission: PERMISSIONS.AUDIT_VIEW,
   },
   {
     id: "users",
     label: "Users",
     to: "/users",
     icon: Users,
-    roles: ["Admin"],
+    permission: PERMISSIONS.USERS_VIEW,
   },
 ];
 

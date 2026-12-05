@@ -20,6 +20,8 @@ import { PurchaseOrderDetailDialog } from "@/features/purchasing/components/Purc
 import { PurchaseOrderFormDialog } from "@/features/purchasing/components/PurchaseOrderFormDialog";
 import { usePurchaseOrders } from "@/features/purchasing/purchasing.queries";
 import { useDebounce } from "@/hooks/useDebounce";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { useUiStore } from "@/store/ui.store";
 
 const PO_STATUS_VARIANTS = {
@@ -117,10 +119,12 @@ function PurchaseOrdersPage() {
         title="Purchase Orders"
         description="Create and track supplier purchase orders through receiving."
         actions={
-          <Button type="button" size="sm" onClick={() => setFormOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Purchase Order</span>
-          </Button>
+          <Can permission={PERMISSIONS.PURCHASING_ORDERS_MANAGE}>
+            <Button type="button" size="sm" onClick={() => setFormOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New Purchase Order</span>
+            </Button>
+          </Can>
         }
       />
 

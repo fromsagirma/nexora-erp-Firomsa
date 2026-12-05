@@ -24,10 +24,8 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useAuditLogs } from "@/features/audit/audit.queries";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { useDebounce } from "@/hooks/useDebounce";
-import { hasRole } from "@/lib/permissions";
+import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-
-const ALLOWED_ROLES = ["Admin", "Manager"];
 
 function formatDateTime(iso) {
   if (!iso) return "—";
@@ -42,7 +40,7 @@ function formatDateTime(iso) {
 
 function AuditLogsPage() {
   const user = useAuthStore((state) => state.user);
-  const canView = hasRole(user, ALLOWED_ROLES);
+  const canView = hasPermission(user, PERMISSIONS.AUDIT_VIEW);
 
   const [actionFilter, setActionFilter] = useState("");
   const [entityType, setEntityType] = useState("all");

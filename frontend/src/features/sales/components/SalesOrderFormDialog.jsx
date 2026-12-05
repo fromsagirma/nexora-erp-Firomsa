@@ -37,7 +37,7 @@ const DEFAULT_LINE = {
   productId: "",
   warehouseId: "",
   quantity: "1",
-  unitPrice: "0.00",
+  unitPrice: "",
 };
 
 function SalesOrderFormDialog({ open, onOpenChange, mode, order = null, onSuccess }) {
@@ -50,7 +50,7 @@ function SalesOrderFormDialog({ open, onOpenChange, mode, order = null, onSucces
 
   const customersQuery = useCustomers(mode, {
     isActive: "true",
-    limit: 100,
+    limit: 50,
     sort: "name ASC",
   });
   const availabilityQuery = useSalesInventoryAvailability(mode);
@@ -326,6 +326,7 @@ function SalesOrderFormDialog({ open, onOpenChange, mode, order = null, onSucces
                           <Input
                             type="text"
                             inputMode="decimal"
+                            placeholder="0.00"
                             disabled={pending}
                             className="tabular-nums"
                             {...register(`items.${index}.unitPrice`)}
