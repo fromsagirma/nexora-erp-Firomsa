@@ -61,6 +61,44 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+enum SalesInvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum SupplierInvoiceStatus {
+  MATCHED
+  DISCREPANCY
+  APPROVED
+  DISPUTED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  MOBILE_MONEY
+  CARD
+  OTHER
+}
+
+enum PaymentRecordStatus {
+  POSTED
+  REVERSED
+}
+
+enum ThreeWayMatchResult {
+  MATCHED
+  QUANTITY_MISMATCH
+  PRICE_MISMATCH
+  QUANTITY_AND_PRICE_MISMATCH
+}
+
 // ============================================================
 // USERS AND ROLES
 // ============================================================
@@ -95,6 +133,15 @@ model User {
   createdPurchaseOrders PurchaseOrder[]  @relation("PurchaseOrderCreatedBy")
   receivedPurchaseReceipts PurchaseReceipt[] @relation("PurchaseReceiptReceivedBy")
   createdSalesOrders  SalesOrder[] @relation("SalesOrderCreatedBy")
+  createdSalesInvoices SalesInvoice[] @relation("SalesInvoiceCreatedBy")
+  voidedSalesInvoices  SalesInvoice[] @relation("SalesInvoiceVoidedBy")
+  createdSupplierInvoices  SupplierInvoice[] @relation("SupplierInvoiceCreatedBy")
+  reviewedSupplierInvoices SupplierInvoice[] @relation("SupplierInvoiceReviewedBy")
+  voidedSupplierInvoices   SupplierInvoice[] @relation("SupplierInvoiceVoidedBy")
+  recordedCustomerPayments CustomerPayment[] @relation("CustomerPaymentRecordedBy")
+  reversedCustomerPayments CustomerPayment[] @relation("CustomerPaymentReversedBy")
+  recordedSupplierPayments SupplierPayment[] @relation("SupplierPaymentRecordedBy")
+  reversedSupplierPayments SupplierPayment[] @relation("SupplierPaymentReversedBy")
   requestedStockAdjustments StockAdjustment[] @relation("AdjustmentRequested")
   approvedStockAdjustments StockAdjustment[] @relation("AdjustmentApproved")
   refreshTokens            RefreshToken[]
@@ -119,7 +166,9 @@ model Supplier {
   address  String? @db.VarChar(500)
   isActive Boolean @default(true)
 
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders   PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
+  supplierPayments SupplierPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -136,7 +185,9 @@ model Customer {
   address  String? @db.VarChar(500)
   isActive Boolean @default(true)
 
-  salesOrders SalesOrder[]
+  salesOrders      SalesOrder[]
+  salesInvoices    SalesInvoice[]
+  customerPayments CustomerPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -178,8 +229,10 @@ model Product {
 
   stockBalances       StockBalance[]
   stockMovements      StockMovement[]
-  purchaseOrderItems  PurchaseOrderItem[]
-  salesOrderItems     SalesOrderItem[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  supplierInvoiceItems SupplierInvoiceItem[]
+  salesOrderItems      SalesOrderItem[]
+  salesInvoiceItems   SalesInvoiceItem[]
   stockAdjustments    StockAdjustment[]
   stockReservations   StockReservation[]
 
@@ -343,8 +396,9 @@ model PurchaseOrder {
 
   supplier     Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   createdBy    User              @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  items        PurchaseOrderItem[]
-  receipts     PurchaseReceipt[]
+  items            PurchaseOrderItem[]
+  receipts         PurchaseReceipt[]
+  supplierInvoices SupplierInvoice[]
 
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -363,7 +417,8 @@ model PurchaseOrderItem {
 
   purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   product          Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
-  receiptItems     PurchaseReceiptItem[]
+  receiptItems        PurchaseReceiptItem[]
+  supplierInvoiceItems SupplierInvoiceItem[]
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -429,6 +484,7 @@ model SalesOrder {
   customer     Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   createdBy    User             @relation("SalesOrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   items        SalesOrderItem[]
+  invoices     SalesInvoice[]
 
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
@@ -451,6 +507,7 @@ model SalesOrderItem {
   warehouse       Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   reservation     StockReservation?
   stockMovements  StockMovement[]
+  invoiceItems    SalesInvoiceItem[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -459,6 +516,228 @@ model SalesOrderItem {
   @@index([productId])
   @@index([warehouseId])
   @@map("sales_order_items")
+}
+
+model DocumentSequence {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique @db.VarChar(60)
+  lastValue Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("document_sequences")
+}
+
+model SalesInvoice {
+  id              String             @id @default(uuid()) @db.Uuid
+  invoiceNumber   String             @unique @db.VarChar(40)
+  salesOrderId    String             @db.Uuid
+  customerId      String             @db.Uuid
+  createdById     String             @db.Uuid
+  voidedById      String?            @db.Uuid
+  status          SalesInvoiceStatus @default(ISSUED)
+  invoiceDate     DateTime           @default(now())
+  dueDate         DateTime
+  currency        String             @default("USD") @db.VarChar(3)
+  subtotal        Decimal            @db.Decimal(18, 2)
+  total           Decimal            @db.Decimal(18, 2)
+  amountPaid      Decimal            @default(0) @db.Decimal(18, 2)
+  notes           String?            @db.VarChar(500)
+  voidReason      String?            @db.VarChar(500)
+  voidedAt        DateTime?
+
+  // Historical customer snapshot
+  customerName    String             @db.VarChar(150)
+  customerEmail   String?            @db.VarChar(255)
+  customerPhone   String?            @db.VarChar(30)
+  customerAddress String?            @db.VarChar(500)
+
+  salesOrder      SalesOrder         @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  customer        Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy       User               @relation("SalesInvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  voidedBy        User?              @relation("SalesInvoiceVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  items           SalesInvoiceItem[]
+  payments        CustomerPayment[]
+
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([salesOrderId])
+  @@index([customerId])
+  @@index([status])
+  @@index([invoiceDate])
+  @@index([dueDate])
+  @@map("sales_invoices")
+}
+
+model SalesInvoiceItem {
+  id               String       @id @default(uuid()) @db.Uuid
+  salesInvoiceId   String       @db.Uuid
+  salesOrderItemId String       @db.Uuid
+  productId        String       @db.Uuid
+
+  // Historical product snapshot
+  productSku       String       @db.VarChar(80)
+  productName      String       @db.VarChar(150)
+  productUnit      String       @db.VarChar(30)
+
+  quantity         Decimal      @db.Decimal(18, 3)
+  unitPrice        Decimal      @db.Decimal(18, 2)
+  lineTotal        Decimal      @db.Decimal(18, 2)
+
+  salesInvoice     SalesInvoice   @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
+  salesOrderItem   SalesOrderItem @relation(fields: [salesOrderItemId], references: [id], onDelete: Restrict)
+  product          Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([salesInvoiceId])
+  @@index([salesOrderItemId])
+  @@index([productId])
+  @@map("sales_invoice_items")
+}
+
+model SupplierInvoice {
+  id                    String                @id @default(uuid()) @db.Uuid
+  internalNumber        String                @unique @db.VarChar(40)
+  supplierInvoiceNumber String                @db.VarChar(80)
+  supplierId            String                @db.Uuid
+  purchaseOrderId       String                @db.Uuid
+  createdById           String                @db.Uuid
+  reviewedById          String?               @db.Uuid
+  voidedById            String?               @db.Uuid
+  status                SupplierInvoiceStatus @default(MATCHED)
+  matchStatus           ThreeWayMatchResult   @default(MATCHED)
+  invoiceDate           DateTime              @default(now())
+  dueDate               DateTime
+  currency              String                @default("USD") @db.VarChar(3)
+  subtotal              Decimal               @db.Decimal(18, 2)
+  total                 Decimal               @db.Decimal(18, 2)
+  amountPaid            Decimal               @default(0) @db.Decimal(18, 2)
+  notes                 String?               @db.VarChar(500)
+  reviewNotes           String?               @db.VarChar(500)
+  reviewedAt            DateTime?
+  voidReason            String?               @db.VarChar(500)
+  voidedAt              DateTime?
+
+  // Historical supplier snapshot
+  supplierName          String                @db.VarChar(150)
+
+  supplier              Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrder         PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy             User                  @relation("SupplierInvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy            User?                 @relation("SupplierInvoiceReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  voidedBy              User?                 @relation("SupplierInvoiceVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  items                 SupplierInvoiceItem[]
+  payments              SupplierPayment[]
+
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@index([supplierId])
+  @@index([purchaseOrderId])
+  @@index([status])
+  @@index([matchStatus])
+  @@index([invoiceDate])
+  @@index([dueDate])
+  @@map("supplier_invoices")
+}
+
+model SupplierInvoiceItem {
+  id                         String              @id @default(uuid()) @db.Uuid
+  supplierInvoiceId          String              @db.Uuid
+  purchaseOrderItemId        String              @db.Uuid
+  productId                  String              @db.Uuid
+
+  // Historical product & 3-way match snapshots
+  productSku                 String              @db.VarChar(80)
+  productName                String              @db.VarChar(150)
+  productUnit                String              @db.VarChar(30)
+  quantityInvoiced           Decimal             @db.Decimal(18, 3)
+  unitCost                   Decimal             @db.Decimal(18, 2)
+  lineTotal                  Decimal             @db.Decimal(18, 2)
+  orderedQtySnapshot         Decimal             @db.Decimal(18, 3)
+  receivedQtySnapshot        Decimal             @db.Decimal(18, 3)
+  previouslyInvoicedSnapshot Decimal             @db.Decimal(18, 3)
+  poUnitCostSnapshot         Decimal             @db.Decimal(18, 2)
+  lineMatchStatus            ThreeWayMatchResult @default(MATCHED)
+
+  supplierInvoice            SupplierInvoice     @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
+  purchaseOrderItem          PurchaseOrderItem   @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  product                    Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+
+  @@index([supplierInvoiceId])
+  @@index([purchaseOrderItemId])
+  @@index([productId])
+  @@map("supplier_invoice_items")
+}
+
+model CustomerPayment {
+  id             String              @id @default(uuid()) @db.Uuid
+  paymentNumber  String              @unique @db.VarChar(40)
+  salesInvoiceId String              @db.Uuid
+  customerId     String              @db.Uuid
+  recordedById   String              @db.Uuid
+  reversedById   String?             @db.Uuid
+  amount         Decimal             @db.Decimal(18, 2)
+  currency       String              @default("USD") @db.VarChar(3)
+  paymentDate    DateTime            @default(now())
+  method         PaymentMethod
+  reference      String?             @db.VarChar(120)
+  notes          String?             @db.VarChar(500)
+  status         PaymentRecordStatus @default(POSTED)
+  reversalReason String?             @db.VarChar(500)
+  reversedAt     DateTime?
+
+  salesInvoice   SalesInvoice        @relation(fields: [salesInvoiceId], references: [id], onDelete: Restrict)
+  customer       Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  recordedBy     User                @relation("CustomerPaymentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  reversedBy     User?               @relation("CustomerPaymentReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
+
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([salesInvoiceId])
+  @@index([customerId])
+  @@index([status])
+  @@index([paymentDate])
+  @@map("customer_payments")
+}
+
+model SupplierPayment {
+  id                String              @id @default(uuid()) @db.Uuid
+  paymentNumber     String              @unique @db.VarChar(40)
+  supplierInvoiceId String              @db.Uuid
+  supplierId        String              @db.Uuid
+  recordedById      String              @db.Uuid
+  reversedById      String?             @db.Uuid
+  amount            Decimal             @db.Decimal(18, 2)
+  currency          String              @default("USD") @db.VarChar(3)
+  paymentDate       DateTime            @default(now())
+  method            PaymentMethod
+  reference         String?             @db.VarChar(120)
+  notes             String?             @db.VarChar(500)
+  status            PaymentRecordStatus @default(POSTED)
+  reversalReason    String?             @db.VarChar(500)
+  reversedAt        DateTime?
+
+  supplierInvoice   SupplierInvoice     @relation(fields: [supplierInvoiceId], references: [id], onDelete: Restrict)
+  supplier          Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  recordedBy        User                @relation("SupplierPaymentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  reversedBy        User?               @relation("SupplierPaymentReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([supplierInvoiceId])
+  @@index([supplierId])
+  @@index([status])
+  @@index([paymentDate])
+  @@map("supplier_payments")
 }
 
 // ============================================================

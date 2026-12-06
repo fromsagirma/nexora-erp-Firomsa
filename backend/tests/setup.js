@@ -71,6 +71,13 @@ async function applyGrants() {
     `GRANT SELECT, INSERT, UPDATE ON TABLE suppliers TO nexora_app;`,
     `GRANT SELECT, INSERT, UPDATE ON TABLE customers TO nexora_app;`,
     `GRANT SELECT, INSERT ON TABLE audit_logs TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE document_sequences TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE sales_invoices TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE sales_invoice_items TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE supplier_invoices TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE supplier_invoice_items TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE customer_payments TO nexora_app;`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE supplier_payments TO nexora_app;`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE refresh_tokens TO nexora_app;`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE revoked_tokens TO nexora_app;`,
   ];
@@ -129,8 +136,14 @@ beforeAll(async () => {
   await cleanupPrisma.stockReservation.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });
+  await cleanupPrisma.supplierPayment.deleteMany({ where: {} });
+  await cleanupPrisma.supplierInvoiceItem.deleteMany({ where: {} });
+  await cleanupPrisma.supplierInvoice.deleteMany({ where: {} });
   await cleanupPrisma.purchaseOrderItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseOrder.deleteMany({ where: {} });
+  await cleanupPrisma.customerPayment.deleteMany({ where: {} });
+  await cleanupPrisma.salesInvoiceItem.deleteMany({ where: {} });
+  await cleanupPrisma.salesInvoice.deleteMany({ where: {} });
   await cleanupPrisma.salesOrderItem.deleteMany({ where: {} });
   await cleanupPrisma.salesOrder.deleteMany({ where: {} });
   await cleanupPrisma.auditLog.deleteMany({ where: {} });
@@ -160,8 +173,14 @@ afterEach(async () => {
   await cleanupPrisma.stockReservation.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceiptItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseReceipt.deleteMany({ where: {} });
+  await cleanupPrisma.supplierPayment.deleteMany({ where: {} });
+  await cleanupPrisma.supplierInvoiceItem.deleteMany({ where: {} });
+  await cleanupPrisma.supplierInvoice.deleteMany({ where: {} });
   await cleanupPrisma.purchaseOrderItem.deleteMany({ where: {} });
   await cleanupPrisma.purchaseOrder.deleteMany({ where: {} });
+  await cleanupPrisma.customerPayment.deleteMany({ where: {} });
+  await cleanupPrisma.salesInvoiceItem.deleteMany({ where: {} });
+  await cleanupPrisma.salesInvoice.deleteMany({ where: {} });
   await cleanupPrisma.salesOrderItem.deleteMany({ where: {} });
   await cleanupPrisma.salesOrder.deleteMany({ where: {} });
   await cleanupPrisma.auditLog.deleteMany({ where: {} });

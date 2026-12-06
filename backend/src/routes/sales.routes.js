@@ -8,6 +8,8 @@ import {
   listSalesOrdersController,
   updateSalesOrderController,
 } from "../controllers/sales.controller.js";
+import { createSalesInvoiceFromOrderController } from "../controllers/salesInvoice.controller.js";
+import { reverseCustomerPaymentController } from "../controllers/payment.controller.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/role.middleware.js";
 
@@ -60,6 +62,20 @@ router.post(
   authenticate,
   authorizeRoles("Admin", "Manager", "Sales", "Warehouse"),
   fulfillSalesOrderController
+);
+
+router.post(
+  "/orders/:orderId/invoice",
+  authenticate,
+  authorizeRoles("Admin", "Manager", "Sales"),
+  createSalesInvoiceFromOrderController
+);
+
+router.post(
+  "/payments/:id/reverse",
+  authenticate,
+  authorizeRoles("Admin", "Manager"),
+  reverseCustomerPaymentController
 );
 
 export default router;

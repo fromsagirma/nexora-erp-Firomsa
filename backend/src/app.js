@@ -15,7 +15,9 @@ import inventoryRoutes from "./routes/inventory.routes.js";
 import supplierRoutes from "./routes/supplier.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
 import purchasingRoutes from "./routes/purchasing.routes.js";
+import supplierInvoiceRoutes from "./routes/supplierInvoice.routes.js";
 import salesRoutes from "./routes/sales.routes.js";
+import salesInvoiceRoutes from "./routes/salesInvoice.routes.js";
 import auditRoutes from "./routes/audit.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
@@ -79,10 +81,12 @@ app.use("/api/inventory", inventoryRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/customers", customerRoutes);
 
-// Purchasing & Goods Receiving APIs.
+// Purchasing, Goods Receiving & Supplier Invoicing APIs.
+app.use("/api/purchasing/invoices", supplierInvoiceRoutes);
 app.use("/api/purchasing", purchasingRoutes);
 
-// Sales Orders & Fulfillment APIs.
+// Sales Orders, Fulfillment & Customer Invoicing APIs.
+app.use("/api/sales/invoices", salesInvoiceRoutes);
 app.use("/api/sales", salesRoutes);
 
 // Audit Logs, Dashboard & CSV Reports APIs.

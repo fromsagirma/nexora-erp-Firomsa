@@ -3,6 +3,7 @@ import {
   Boxes,
   Building2,
   ClipboardList,
+  FileText,
   LayoutDashboard,
   PackageCheck,
   Scale,
@@ -114,6 +115,13 @@ export const NAVIGATION_ITEMS = [
         icon: PackageCheck,
         permission: PERMISSIONS.PURCHASING_RECEIPTS_VIEW,
       },
+      {
+        id: "purchasing-invoices",
+        label: "Supplier Invoices",
+        to: "/purchasing/invoices",
+        icon: FileText,
+        permission: PERMISSIONS.PURCHASING_INVOICES_VIEW,
+      },
     ],
   },
   {
@@ -141,6 +149,13 @@ export const NAVIGATION_ITEMS = [
         to: "/sales/deliveries",
         icon: PackageCheck,
         permission: PERMISSIONS.SALES_ORDERS_FULFILL,
+      },
+      {
+        id: "sales-invoices",
+        label: "Sales Invoices",
+        to: "/sales/invoices",
+        icon: FileText,
+        permission: PERMISSIONS.SALES_INVOICES_VIEW,
       },
     ],
   },
@@ -210,6 +225,11 @@ export const ROUTE_BREADCRUMBS = {
     { label: "Purchasing" },
     { label: "Goods Receiving" },
   ],
+  "/purchasing/invoices": [
+    { label: "Dashboard", to: "/" },
+    { label: "Purchasing" },
+    { label: "Supplier Invoices" },
+  ],
   "/customers": [
     { label: "Dashboard", to: "/" },
     { label: "Customers" },
@@ -223,6 +243,11 @@ export const ROUTE_BREADCRUMBS = {
     { label: "Dashboard", to: "/" },
     { label: "Sales" },
     { label: "Order Fulfillment" },
+  ],
+  "/sales/invoices": [
+    { label: "Dashboard", to: "/" },
+    { label: "Sales" },
+    { label: "Sales Invoices" },
   ],
   "/audit-logs": [
     { label: "Dashboard", to: "/" },
