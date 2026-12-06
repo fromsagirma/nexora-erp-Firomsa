@@ -85,6 +85,11 @@ const goodsReceivingPage = lazyPage(
   "GoodsReceivingPage",
   PERMISSIONS.PURCHASING_RECEIPTS_VIEW
 );
+const supplierInvoicesPage = lazyPage(
+  () => import("@/features/purchasing/pages/SupplierInvoicesPage"),
+  "SupplierInvoicesPage",
+  PERMISSIONS.PURCHASING_INVOICES_VIEW
+);
 const customersPage = lazyPage(
   () => import("@/features/customers/pages/CustomersPage"),
   "CustomersPage",
@@ -99,6 +104,11 @@ const salesDeliveriesPage = lazyPage(
   () => import("@/features/sales/pages/SalesDeliveriesPage"),
   "SalesDeliveriesPage",
   PERMISSIONS.SALES_ORDERS_FULFILL
+);
+const salesInvoicesPage = lazyPage(
+  () => import("@/features/sales/pages/SalesInvoicesPage"),
+  "SalesInvoicesPage",
+  PERMISSIONS.SALES_INVOICES_VIEW
 );
 const auditLogsPage = lazyPage(
   () => import("@/features/audit/pages/AuditLogsPage"),
@@ -174,6 +184,10 @@ export const router = createBrowserRouter([
             element: goodsReceivingPage,
           },
           {
+            path: "purchasing/invoices",
+            element: supplierInvoicesPage,
+          },
+          {
             path: "customers",
             element: customersPage,
           },
@@ -184,6 +198,10 @@ export const router = createBrowserRouter([
           {
             path: "sales/deliveries",
             element: salesDeliveriesPage,
+          },
+          {
+            path: "sales/invoices",
+            element: salesInvoicesPage,
           },
           {
             path: "audit-logs",

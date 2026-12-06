@@ -1,4 +1,6 @@
-import { CheckCircle2, PackageCheck, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, PackageCheck, XCircle } from "lucide-react";
+import { Can } from "@/features/auth/components/Can";
+import { PERMISSIONS } from "@/lib/permissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +38,7 @@ function SalesOrderDetailDialog({
   open,
   onOpenChange,
   onRequestAction,
+  onGenerateInvoice,
   isBusy = false,
 }) {
   if (!order) return null;
@@ -171,6 +174,19 @@ function SalesOrderDetailDialog({
                 <XCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Cancel Order</span>
               </Button>
+            ) : null}
+
+            {order.status === "FULFILLED" && onGenerateInvoice ? (
+              <Can permission={PERMISSIONS.SALES_INVOICES_CREATE}>
+                <Button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onGenerateInvoice(order)}
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <span>Generate Invoice</span>
+                </Button>
+              </Can>
             ) : null}
           </div>
 

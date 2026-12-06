@@ -7,6 +7,7 @@ import {
   listPurchaseReceiptsController,
   updatePurchaseOrderStatusController,
 } from "../controllers/purchasing.controller.js";
+import { reverseSupplierPaymentController } from "../controllers/payment.controller.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/role.middleware.js";
 
@@ -52,6 +53,13 @@ router.post(
   authenticate,
   authorizeRoles("Admin", "Manager", "Warehouse"),
   createPurchaseReceiptController
+);
+
+router.post(
+  "/payments/:id/reverse",
+  authenticate,
+  authorizeRoles("Admin", "Manager"),
+  reverseSupplierPaymentController
 );
 
 export default router;

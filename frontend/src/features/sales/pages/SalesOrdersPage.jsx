@@ -33,6 +33,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { WorkflowModeBanner } from "@/features/inventory/components/WorkflowModeBanner";
 import { SalesOrderDetailDialog } from "@/features/sales/components/SalesOrderDetailDialog";
 import { SalesOrderFormDialog } from "@/features/sales/components/SalesOrderFormDialog";
+import { GenerateInvoiceDialog } from "@/features/sales/components/GenerateInvoiceDialog";
 import {
   useCancelSalesOrder,
   useConfirmSalesOrder,
@@ -86,6 +87,7 @@ function SalesOrdersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
   const [viewingOrder, setViewingOrder] = useState(null);
+  const [invoicingOrder, setInvoicingOrder] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -414,6 +416,23 @@ function SalesOrdersPage() {
             }}
             isBusy={isTransitioning}
             onRequestAction={(type, order) => setPendingAction({ type, order })}
+            onGenerateInvoice={(order) => {
+              setViewingOrder(null);
+              setInvoicingOrder(order);
+            }}
+          />
+
+          <GenerateInvoiceDialog
+            open={Boolean(invoicingOrder)}
+            onOpenChange={(open) => {
+              if (!open) setInvoicingOrder(null);
+            }}
+            mode={mode}
+            preselectedOrder={invoicingOrder}
+            onSuccess={(created) => {
+              setActionError(null);
+              setFeedback(`Invoice ${created.invoiceNumber} issued successfully.`);
+            }}
           />
 
           <ConfirmDialog

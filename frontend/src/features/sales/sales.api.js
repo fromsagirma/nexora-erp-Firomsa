@@ -35,4 +35,40 @@ export const salesApi = {
       }
     ),
   cancelSalesOrder: (id) => api.post(`/sales/orders/${id}/cancel`),
+  listSalesInvoices: (params) => api.get("/sales/invoices", { params }),
+  getSalesInvoiceById: (id) => api.get(`/sales/invoices/${id}`),
+  createSalesInvoiceFromOrder: (orderId, payload, idempotencyKey) =>
+    api.post(`/sales/orders/${orderId}/invoice`, payload, {
+      headers: {
+        "X-Idempotency-Key": idempotencyKey || crypto.randomUUID(),
+      },
+    }),
+  voidSalesInvoice: (id, payload) => api.post(`/sales/invoices/${id}/void`, payload),
+  downloadSalesInvoicePdf: async (id, invoiceNumber) => {
+    const blob = await api.get(`/sales/invoices/${id}/pdf`, {
+      responseType: "blob",
+    });
+    const safeName = String(invoiceNumber || "invoice").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `${safeName}.pdf`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  listCustomerPayments: (invoiceId) => api.get(`/sales/invoices/${invoiceId}/payments`),
+  recordCustomerPayment: (invoiceId, { idempotencyKey, ...payload }) =>
+    api.post(`/sales/invoices/${invoiceId}/payments`, payload, {
+      headers: {
+        "X-Idempotency-Key": idempotencyKey || crypto.randomUUID(),
+      },
+    }),
+  reverseCustomerPayment: (paymentId, { idempotencyKey, ...payload }) =>
+    api.post(`/sales/payments/${paymentId}/reverse`, payload, {
+      headers: {
+        "X-Idempotency-Key": idempotencyKey || crypto.randomUUID(),
+      },
+    }),
 };
