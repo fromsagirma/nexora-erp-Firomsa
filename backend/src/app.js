@@ -22,13 +22,65 @@ import auditRoutes from "./routes/audit.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import { openApiSpec } from "./docs/openapi.js";
+import { authenticate } from "./middleware/auth.middleware.js";
+import { authorizeRoles } from "./middleware/role.middleware.js";
+
+/**
+ * Resolves and validates allowed CORS origins.
+ * In production, fails fast if CORS_ORIGIN is missing, empty, wildcard, or invalid.
+ */
+export function resolveCorsOrigins({
+  nodeEnv = process.env.NODE_ENV,
+  corsOriginRaw = process.env.CORS_ORIGIN,
+} = {}) {
+  const isProd = nodeEnv === "production";
+  const raw = String(corsOriginRaw || "").trim();
+
+  if (!raw) {
+    if (isProd) {
+      throw new Error("CORS_ORIGIN must be configured in production.");
+    }
+    return ["http://localhost:5173"];
+  }
+
+  const origins = raw
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) {
+    if (isProd) {
+      throw new Error("CORS_ORIGIN must contain at least one valid origin in production.");
+    }
+    return ["http://localhost:5173"];
+  }
+
+  return origins.map((origin) => {
+    if (origin === "*") {
+      throw new Error("Wildcard '*' is not allowed in CORS_ORIGIN when credentials are enabled.");
+    }
+    let parsed;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`Invalid CORS_ORIGIN entry: "${origin}".`);
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error(`CORS_ORIGIN must use http or https protocol: "${origin}".`);
+    }
+    if (isProd && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")) {
+      throw new Error(`Localhost origin "${origin}" is not allowed in production CORS_ORIGIN.`);
+    }
+    return parsed.origin;
+  });
+}
 
 const app = express();
 
-const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+// Render terminates TLS at a single edge proxy hop.
+app.set("trust proxy", 1);
+
+const allowedOrigins = resolveCorsOrigins();
 
 app.use(helmet());
 app.use(
@@ -93,9 +145,22 @@ app.use("/api/sales", salesRoutes);
 app.use("/api/audit-logs", auditRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/dashboard", dashboardRoutes);
-app.get("/api/docs.json", (req, res) => res.status(200).json(openApiSpec));
+function protectDocsInProduction(req, res, next) {
+  if (process.env.NODE_ENV !== "production") {
+    return next();
+  }
+  return authenticate(req, res, (authErr) => {
+    if (authErr) return next(authErr);
+    return authorizeRoles("Admin")(req, res, next);
+  });
+}
+
+app.get("/api/docs.json", protectDocsInProduction, (req, res) =>
+  res.status(200).json(openApiSpec)
+);
 app.use(
   "/api/docs",
+  protectDocsInProduction,
   swaggerUi.serve,
   swaggerUi.setup(openApiSpec, {
     customSiteTitle: "Nexora ERP API Docs",

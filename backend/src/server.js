@@ -2,7 +2,7 @@
 import app from "./app.js";
 import { prisma } from "./config/database.js";
 
-const PORT = Number(process.env.PORT);
+const PORT = Number(process.env.PORT) || 8000;
 
 let server;
 
@@ -14,10 +14,8 @@ async function startServer() {
 
     console.log("PostgreSQL connection established.");
 
-    server = app.listen(PORT, () => {
-      console.log(`Nexora ERP API running at http://localhost:${PORT}`);
-      console.log(`Health: http://localhost:${PORT}/api/health`);
-      console.log(`Database: http://localhost:${PORT}/api/health/db`);
+    server = app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Nexora ERP API listening on 0.0.0.0:${PORT}`);
     });
   } catch (error) {
     console.error("Failed to start Nexora ERP API:", error);

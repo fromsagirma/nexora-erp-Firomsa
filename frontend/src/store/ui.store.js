@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { ENV_WORKFLOW_MODE } from "@/features/inventory/inventory-workflow.provider";
+import {
+  ENV_WORKFLOW_MODE,
+  resolveWorkflowMode,
+} from "@/features/inventory/inventory-workflow.provider";
 
 const THEME_MODES = new Set(["light", "dark", "system"]);
 
@@ -25,10 +28,10 @@ export const useUiStore = create(
     (set, get) => ({
       sidebarCollapsed: false,
       theme: "light",
-      workflowMode: ENV_WORKFLOW_MODE,
+      workflowMode: resolveWorkflowMode(ENV_WORKFLOW_MODE),
 
       setWorkflowMode: (nextMode) =>
-        set({ workflowMode: nextMode === "demo" ? "demo" : "real" }),
+        set({ workflowMode: resolveWorkflowMode(nextMode) }),
 
       setSidebarCollapsed: (collapsed) =>
         set({ sidebarCollapsed: Boolean(collapsed) }),
@@ -61,6 +64,7 @@ export const useUiStore = create(
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
+          state.workflowMode = resolveWorkflowMode(state.workflowMode);
           applyThemeToDocument(state.theme);
         }
       },

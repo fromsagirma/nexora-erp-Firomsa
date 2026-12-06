@@ -4,6 +4,10 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 
 function WorkflowModeBanner({ mode, onModeChange }) {
+  if (import.meta.env?.PROD) {
+    return null;
+  }
+
   const isDemo = mode === "demo";
 
   return (
@@ -21,7 +25,7 @@ function WorkflowModeBanner({ mode, onModeChange }) {
         <AlertDescription>
           {isDemo
             ? "All balances, adjustments, and transfers are simulated in-memory for UI preview. No backend requests are sent."
-            : "Connected to the Nexora backend API. Note: backend runtime verification is pending Phase 9A-Fix test database reconciliation."}
+            : "Connected to the Nexora backend API."}
         </AlertDescription>
       </div>
       {onModeChange ? (

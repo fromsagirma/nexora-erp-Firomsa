@@ -5,8 +5,14 @@ import { inventoryAdjustmentsApi } from "@/features/inventory/inventory-adjustme
 import { inventoryTransfersApi } from "@/features/inventory/inventory-transfers.api";
 import { inventoryWorkflowDemo } from "@/features/inventory/inventory-workflow.demo";
 
-export const ENV_WORKFLOW_MODE =
-  import.meta.env?.VITE_INVENTORY_WORKFLOW_MODE === "demo" ? "demo" : "real";
+export function resolveWorkflowMode(requestedMode, isProd = Boolean(import.meta.env?.PROD)) {
+  if (isProd) return "real";
+  return requestedMode === "demo" ? "demo" : "real";
+}
+
+export const ENV_WORKFLOW_MODE = resolveWorkflowMode(
+  import.meta.env?.VITE_INVENTORY_WORKFLOW_MODE
+);
 
 /**
  * Explicit provider boundary separating Real API calls from Demo Mode fixtures.
